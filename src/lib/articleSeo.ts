@@ -11,6 +11,9 @@ export const APPROVED_ARTICLE_SLUGS = [
   'natural-vs-lab-grown-diamonds',
   'which-diamond-shape-looks-biggest',
   'ultimate-guide-to-diamond-clarity',
+  'big-box-vs-local-vs-online-jewelers',
+  'how-to-find-her-ring-size',
+  'what-drives-diamond-pricing',
 ] as const
 export const APPROVED_ARTICLE_PATHS = APPROVED_ARTICLE_SLUGS.map((slug) => `/guides/${slug}`)
 export const CANONICAL_ORIGIN = 'https://ringsociety.com'

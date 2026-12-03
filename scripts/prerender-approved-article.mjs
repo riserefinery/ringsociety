@@ -12,6 +12,9 @@ export const approvedSlugs = Object.freeze([
   'natural-vs-lab-grown-diamonds',
   'which-diamond-shape-looks-biggest',
   'ultimate-guide-to-diamond-clarity',
+  'big-box-vs-local-vs-online-jewelers',
+  'how-to-find-her-ring-size',
+  'what-drives-diamond-pricing',
 ])
 const outputDir = path.join(root, 'dist', 'approved-articles')
 
