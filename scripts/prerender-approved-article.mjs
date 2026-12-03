@@ -16,6 +16,7 @@ export const approvedSlugs = Object.freeze([
   'how-to-find-her-ring-size',
   'what-drives-diamond-pricing',
   '4cs-of-diamonds',
+  'engagement-ring-budgets',
 ])
 const outputDir = path.join(root, 'dist', 'approved-articles')
 

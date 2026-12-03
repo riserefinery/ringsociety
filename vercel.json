@@ -259,6 +259,27 @@
       "dest": "/approved-articles/4cs-of-diamonds.html"
     },
     {
+      "src": "/guides/engagement-ring-budgets/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/engagement-ring-budgets",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/engagement-ring-budgets$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/engagement-ring-budgets.html"
+    },
+    {
       "src": "/approved-articles/(.*)",
       "headers": {
         "X-Robots-Tag": "noindex, follow"
