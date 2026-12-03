@@ -917,7 +917,9 @@ export default function Article() {
                 className={`relative order-1 h-[316px] w-full md:order-2 md:h-[551px] md:w-1/2 ${heroReady ? 'article-hero-image-expand' : ''}`}
               >
                 <ResponsiveImage
-                  image={doc.heroImage}
+                  image={doc.slug === 'engagement-ring-trends-2027' && doc.heroImage?.mainImage?.asset?._ref === 'image-f442c53197b0e0d50d2fcc2171e20dc24343ff39-1649x2048-webp'
+                    ? { ...doc.heroImage, focalPoint: '50% 64%' }
+                    : doc.heroImage}
                   fallbackSrc={doc.hero}
                   alt=""
                   className="h-full w-full object-cover"
