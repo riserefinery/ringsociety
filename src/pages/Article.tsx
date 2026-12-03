@@ -168,6 +168,7 @@ const fullWidthEditorialGuideSlugs = new Set([
   'big-box-vs-local-vs-online-jewelers',
   'how-to-find-her-ring-size',
   'what-drives-diamond-pricing',
+  'engagement-ring-trends-2027',
 ])
 
 export function ArticleBody({
