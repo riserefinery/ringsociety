@@ -34,7 +34,7 @@ export default function GuideCard({ card }: { card: Card }) {
       style={{ background: 'var(--cream)' }}
     >
       <div
-        className="relative h-[288px] overflow-hidden"
+        className="relative h-[288px] shrink-0 overflow-hidden"
         style={{ background: card.dark ? '#000' : '#e7ded4' }}
       >
         <ResponsiveImage
@@ -50,11 +50,13 @@ export default function GuideCard({ card }: { card: Card }) {
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col justify-between gap-12 px-[30px] pb-7 pt-12">
+      <div className="flex flex-1 flex-col px-[30px] pb-7 pt-12 [overflow-wrap:anywhere]">
         <Eyebrow>{card.category}</Eyebrow>
-        <div className="flex flex-col gap-6">
+        <div className="mt-4 flex flex-col gap-6">
           <h3 className="text-[24px] font-medium leading-[1.3] text-black">{card.title}</h3>
           {card.excerpt?.trim() && <p className="body-copy text-[#111]">{card.excerpt}</p>}
+        </div>
+        <div className="mt-auto pt-6">
           <CtaLine label={card.cta} />
         </div>
       </div>
