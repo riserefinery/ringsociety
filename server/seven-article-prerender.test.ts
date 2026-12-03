@@ -21,6 +21,7 @@ import { renderApprovedArticle } from '../src/entry-article-prerender'
 import { bootstrapApprovedArticleSnapshot } from '../src/lib/approvedArticleSnapshot'
 
 const shell = '<html><head><title>Site</title><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div></body></html>'
+const held = ['ideal-diamond-cut', 'engagement-ring-budgets', '4cs-of-diamonds', 'engagement-ring-trends-2026']
 function cmsPost(slug: string) {
   return {
     _id: `post-${slug}`, slug, title: `Published title ${slug}`, excerpt: `Published excerpt ${slug}`,
@@ -63,6 +64,34 @@ describe('published CMS to real article prerender', () => {
     expect(JSON.parse(html.match(/id="ring-society-approved-article" type="application\/json">(.*?)<\/script>/)![1])).toEqual(result.doc)
     expect(JSON.parse(html.match(/id="ring-society-article-schema" type="application\/ld\+json">(.*?)<\/script>/)![1]).mainEntityOfPage).toBe(`https://ringsociety.com/guides/${slug}`)
   })
+  it.each(APPROVED_ARTICLE_SLUGS.slice(7))('preserves photos, responsive diagrams, mobile table markup and form in %s', async (slug) => {
+    const post = cmsPost(slug)
+    const cell = (text: string, isHeader = false) => ({
+      _type: 'articleTableCell', isHeader,
+      content: [{ _type: 'block', children: [{ _type: 'span', text }] }],
+    })
+    state.posts = [{ ...post, body: [
+      ...post.body,
+      { _type: 'image', asset: { _ref: 'editorial-photo' }, alt: 'Editorial photo', displayStyle: 'editorial' },
+      { _type: 'image', asset: { _ref: 'desktop-graphic' }, mobileImage: { asset: { _ref: 'mobile-graphic' } }, alt: 'Instructional graphic', caption: 'Graphic caption' },
+      { _type: 'articleTable', rows: [
+        { _type: 'articleTableRow', cells: [cell('Feature', true), cell('Comparison', true)] },
+        { _type: 'articleTableRow', cells: [cell('Label', true), cell('Value')] },
+      ] },
+    ] }]
+    const result = await renderApprovedArticle(slug)
+    const html = composeApprovedArticleHtml(shell, result, slug)
+    expect(html).toContain(`hero-${slug}`)
+    expect(html).toContain('alt="Editorial photo"')
+    expect(html).toContain('editorial-photo')
+    expect(html).toContain('desktop-graphic')
+    expect(html).toContain('mobile-graphic')
+    expect(html).toContain('Graphic caption')
+    expect(html).toContain('role="region"')
+    expect(html).toContain('max-md:sticky')
+    expect(html).toContain('scope="row"')
+    expect(html).toContain('action="/api/lead-capture"')
+  })
   it.each(APPROVED_ARTICLE_SLUGS)('refuses missing, mismatched, unapproved, empty, and malformed CMS data for %s', async (slug) => {
     const post = cmsPost(slug)
     const variants = [
@@ -81,8 +110,8 @@ describe('published CMS to real article prerender', () => {
     ]
     for (const variant of variants) { state.posts = variant; await expect(renderApprovedArticle(slug)).rejects.toThrow() }
   })
-  it('refuses arbitrary slugs before any CMS request', async () => {
-    await expect(renderApprovedArticle('engagement-ring-budgets')).rejects.toThrow(/unapproved slug/)
+  it.each([...held, 'another-guide'])('refuses unapproved %s before any CMS request', async (slug) => {
+    await expect(renderApprovedArticle(slug)).rejects.toThrow(/unapproved slug/)
     expect(state.fetch).not.toHaveBeenCalled()
   })
   it('allows an absent CMS canonical override but never normalizes a supplied wrong value', async () => {
@@ -94,6 +123,11 @@ describe('published CMS to real article prerender', () => {
 })
 
 describe('first browser render snapshot', () => {
+  it.each(held)('does not seed a held %s snapshot, even when its CMS flag is false', (slug) => {
+    browser(`/guides/${slug}`, 'ringsociety.com', snapshot(slug))
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).not.toHaveBeenCalled()
+  })
   it.each(APPROVED_ARTICLE_SLUGS)('seeds only the matching canonical route snapshot for %s', (slug) => {
     const doc = snapshot(slug)
     browser(`/guides/${slug}`, 'ringsociety.com', doc)

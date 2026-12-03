@@ -65,7 +65,7 @@ function publicSnapshot(article: ArticleDoc): ArticleDoc {
   })) as ArticleDoc
 }
 
-/** Accepts only the seven explicit slugs, never an arbitrary URL or fallback article. */
+/** Accepts only the explicitly approved slugs, never an arbitrary URL or fallback article. */
 export async function renderApprovedArticle(slug: string = APPROVED_ARTICLE_SLUG) {
   if (!isApprovedArticleSlug(slug)) throw new Error('Approved article prerender refused: unapproved slug')
   if (!sanityClient) throw new Error('Approved article prerender refused: published CMS unavailable')

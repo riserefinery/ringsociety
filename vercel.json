@@ -175,6 +175,69 @@
       "dest": "/approved-articles/ultimate-guide-to-diamond-clarity.html"
     },
     {
+      "src": "/guides/big-box-vs-local-vs-online-jewelers/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/big-box-vs-local-vs-online-jewelers",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/big-box-vs-local-vs-online-jewelers$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/big-box-vs-local-vs-online-jewelers.html"
+    },
+    {
+      "src": "/guides/how-to-find-her-ring-size/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/how-to-find-her-ring-size",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/how-to-find-her-ring-size$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/how-to-find-her-ring-size.html"
+    },
+    {
+      "src": "/guides/what-drives-diamond-pricing/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/what-drives-diamond-pricing",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/what-drives-diamond-pricing$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/what-drives-diamond-pricing.html"
+    },
+    {
       "src": "/approved-articles/(.*)",
       "headers": {
         "X-Robots-Tag": "noindex, follow"

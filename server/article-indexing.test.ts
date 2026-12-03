@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { resolveConfig } from 'vite'
 import { APPROVED_ARTICLE_PATHS, APPROVED_ARTICLE_SLUGS, articleMetadata, articleStructuredData, isArticleIndexable, SITE_ROBOTS_BASELINE } from '../src/lib/articleSeo'
 import type { ArticleDoc } from '../src/lib/content'
 import { approvedSlugs } from '../scripts/prerender-approved-article.mjs'
@@ -11,7 +12,9 @@ const expected = [
   'how-to-buy-an-engagement-ring', 'engagement-ring-settings-and-styles', 'how-to-choose-a-jeweler',
   'engagement-rings-with-hidden-halos', 'natural-vs-lab-grown-diamonds',
   'which-diamond-shape-looks-biggest', 'ultimate-guide-to-diamond-clarity',
+  'big-box-vs-local-vs-online-jewelers', 'how-to-find-her-ring-size', 'what-drives-diamond-pricing',
 ]
+const held = ['ideal-diamond-cut', 'engagement-ring-budgets', '4cs-of-diamonds', 'engagement-ring-trends-2026']
 const documentFor = (slug: string) => ({
   slug, title: `Title ${slug}`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`, noIndex: false,
   canonicalPath: `/guides/${slug}`,
@@ -21,11 +24,13 @@ const routes: any[] = config.routes
 const hostMatches = (route: any, host: string) => !route.has || route.has.every((rule: any) => rule.type !== 'host' || new RegExp(rule.value).test(host))
 const match = (route: any, path: string, host: string) => route.src && new RegExp(`^(?:${route.src})`).test(path) && hostMatches(route, host)
 
-describe('seven-guide indexing policy', () => {
+describe('ten-guide indexing policy', () => {
   it('has exactly the explicitly authorized slugs in every build allowlist', () => {
     expect([...APPROVED_ARTICLE_SLUGS]).toEqual(expected)
     expect(approvedSlugs).toEqual(expected)
     expect(APPROVED_ARTICLE_PATHS).toEqual(expected.map((slug) => `/guides/${slug}`))
+    expect(routes.filter((route) => route.headers?.['X-Robots-Tag'] === 'index, follow').map((route) => route.src))
+      .toEqual(expected.map((slug) => `/guides/${slug}$`))
   })
   it.each(expected)('allows only the exact canonical %s with an explicit CMS flag', (slug) => {
     const doc = documentFor(slug)
@@ -43,9 +48,22 @@ describe('seven-guide indexing policy', () => {
       expect(articleMetadata(doc, host).noIndex).toBe(true)
     }
   })
-  it('protects unapproved guides even when a CMS document sets noIndex false', () => {
-    expect(isArticleIndexable(documentFor('engagement-ring-budgets'))).toBe(false)
-    expect(articleMetadata(documentFor('another-guide')).noIndex).toBe(true)
+  it.each([...held, 'another-guide'])('protects unapproved %s even if CMS noIndex is false', (slug) => {
+    const path = `/guides/${slug}`
+    const doc = documentFor(slug)
+    expect(isArticleIndexable(doc)).toBe(false)
+    expect(articleMetadata(doc).noIndex).toBe(true)
+    expect(APPROVED_ARTICLE_SLUGS).not.toContain(slug)
+    expect(approvedSlugs).not.toContain(slug)
+    expect(APPROVED_ARTICLE_PATHS).not.toContain(path)
+    expect(routes.some((route) => route.dest === `/approved-articles/${slug}.html`)).toBe(false)
+    for (const host of ['ringsociety.com', 'www.ringsociety.com', 'preview.vercel.app']) {
+      for (const candidate of [path, `${path}/`, `${path}/index`, `${path}/index.html`]) {
+        expect(routes.some((route) => route.headers?.['X-Robots-Tag'] === 'index, follow' && match(route, candidate, host))).toBe(false)
+        expect(routes.some((route) => route.status === 308 && match(route, candidate, host))).toBe(false)
+        expect(match(routes.find((route) => route.src === '/guides/(.*)'), candidate, host)).toBe(true)
+      }
+    }
   })
   it.each(expected)('routes %s ahead of blanket and social locks, and redirects its aliases', (slug) => {
     const path = `/guides/${slug}`
@@ -88,6 +106,18 @@ describe('seven-guide indexing policy', () => {
     expect(read('docs/article-indexing-rollout.md')).toContain('Do not submit an XML sitemap at this stage.')
     expect(read('api/guide-share.mjs')).toContain("res.setHeader('X-Robots-Tag', 'noindex, follow')")
     expect(read('api/guide-share.mjs')).toContain('shareDocument({ ...meta, noIndex: true })')
+  })
+  it('emits a blocked default robots file and only the ten exact production guide allowances', async () => {
+    const config = await resolveConfig({ root, configFile: resolve(root, 'vite.config.ts') }, 'build', 'production')
+    const hook = config.plugins.find((plugin) => plugin.name === 'figma-site-configuration')?.generateBundle
+    const generate = typeof hook === 'function' ? hook : hook?.handler
+    expect(generate).toBeTypeOf('function')
+    const emitted = new Map<string, string>()
+    await generate!.call({ emitFile: (asset: { fileName: string, source: string }) => emitted.set(asset.fileName, asset.source) } as any, {} as any, {} as any, false)
+    expect(emitted.get('robots.txt')).toBe('User-agent: *\nDisallow: /\n')
+    expect(emitted.get('robots-production.txt')).toBe('User-agent: *\nDisallow: /\n'
+      + expected.map((slug) => `Allow: /guides/${slug}$\n`).join('') + 'Allow: /assets/\n')
+    for (const slug of held) expect(emitted.get('robots-production.txt')).not.toContain(`/guides/${slug}`)
   })
   it('keeps CMS defaults fail-closed and restores the site baseline on SPA navigation', () => {
     expect(SITE_ROBOTS_BASELINE).toBe('noindex, nofollow')
