@@ -1,20 +1,49 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { matchRoutes } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { articleSlugForTitle, pillarGuides } from '../src/lib/content'
+import { articleSlugForTitle, mergePublishedArticleCards, pillarGuides } from '../src/lib/content'
+import { LEGACY_TRENDS_SLUGS, TRENDS_2027_PATH } from '../src/lib/guidePaths'
+import { legacyTrendsRoutes } from '../src/app/legacyTrends'
+import { SEARCH_INDEX, runSearch } from '../src/lib/search'
+import { isArticleIndexable } from '../src/lib/articleSeo'
 
-describe('requested article canonical URLs', () => {
-  it('uses the new slugs for local fallback cards and pillar guides', () => {
-    expect(articleSlugForTitle('Go Big or Shop Small? Big-Box vs. Local vs. Online')).toBe('big-box-vs-local-vs-online-jewelers')
-    expect(articleSlugForTitle('The Most Popular & Trending Ring Styles and Diamonds in 2026')).toBe('engagement-ring-trends-2026')
+const routes = JSON.parse(readFileSync(resolve(import.meta.dirname, '../vercel.json'), 'utf8')).routes as any[]
+const matches = (route: any, path: string, host: string) => route.src && new RegExp(`^(?:${route.src})`).test(path)
+  && (!route.has || route.has.every((condition: any) => condition.type !== 'host' || new RegExp(condition.value).test(host)))
+
+describe('new trends canonical route and legacy aliases', () => {
+  it('points fallback cards and search to approved paths while retaining the old title as a search term', () => {
+    for (const title of [
+      'The Most Popular & Trending Ring Styles and Diamonds in 2026',
+      'The Most Popular & Trending Ring Styles and Diamond Shapes in 2026',
+      'The Most Popular & Trending Ring Styles and Diamond Shapes in 2027',
+    ]) expect(articleSlugForTitle(title)).toBe('engagement-ring-trends-2027')
     expect(pillarGuides.find((guide) => guide.title.startsWith('Go Big or Shop Small'))?.slug).toBe('big-box-vs-local-vs-online-jewelers')
+    expect(mergePublishedArticleCards([]).filter((card) => card.to === TRENDS_2027_PATH)).toHaveLength(1)
+    expect(SEARCH_INDEX.find((entry) => entry.canonicalPath === TRENDS_2027_PATH)?.to).toBe(TRENDS_2027_PATH)
+    expect(runSearch('ring styles and diamond shapes in 2026').some((entry) => entry.to === TRENDS_2027_PATH)).toBe(true)
+    expect(SEARCH_INDEX.find((entry) => entry.canonicalPath === '/guides/ideal-diamond-cut')?.to).toBe('/guides/ideal-diamond-cut')
   })
-
-  it('redirects the prior guide paths to their requested canonical URLs', () => {
-    const routes = readFileSync(resolve(import.meta.dirname, '../src/app/routes.tsx'), 'utf8')
-    expect(routes).toContain('guides/go-big-or-shop-small')
-    expect(routes).toContain('/guides/big-box-vs-local-vs-online-jewelers')
-    expect(routes).toContain('guides/most-popular-trending-ring-styles-2026')
-    expect(routes).toContain('/guides/engagement-ring-trends-2026')
+  it.each(LEGACY_TRENDS_SLUGS)('redirects the exact old %s URL and its variants before locks for every host', (slug) => {
+    const clean = `/guides/${slug}`
+    const lock = routes.findIndex((route) => route.src === '/guides/(.*)')
+    for (const path of [clean, `${clean}/`, `${clean}/index`, `${clean}/index/`, `${clean}/index.html`, `${clean}/index.html/`]) {
+      for (const host of ['ringsociety.com', 'www.ringsociety.com', 'preview.vercel.app']) {
+        const index = routes.findIndex((route) => route.status === 308 && matches(route, path, host))
+        expect(index).toBeGreaterThanOrEqual(0)
+        expect(index).toBeLessThan(lock)
+        expect(routes[index].headers).toEqual({ Location: `https://ringsociety.com${TRENDS_2027_PATH}`, 'X-Robots-Tag': 'noindex, follow' })
+        expect(routes.some((route) => route.headers?.['X-Robots-Tag'] === 'index, follow' && matches(route, path, host))).toBe(false)
+      }
+      expect(matchRoutes([{ path: '/', children: [...legacyTrendsRoutes, { path: 'guides/:slug' }] }], path)?.at(-1)?.route.element).toBeTruthy()
+    }
+    for (const path of [`${clean}-extra`, `${clean}/index.php`, `${clean}/nested`]) {
+      expect(routes.some((route) => route.status === 308 && matches(route, path, 'ringsociety.com'))).toBe(false)
+    }
+  })
+  it('never approves the old slug for indexing or static output', () => {
+    expect(isArticleIndexable({ slug: 'engagement-ring-trends-2026', noIndex: false, canonicalPath: '/guides/engagement-ring-trends-2026' } as any)).toBe(false)
+    expect(routes.some((route) => route.dest === '/approved-articles/engagement-ring-trends-2026.html')).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ import OurMission from '../pages/OurMission'
 import Article from '../pages/Article'
 import Contact from '../pages/Contact'
 import LegalPage from '../pages/LegalPage'
+import { legacyTrendsRoutes } from './legacyTrends'
 import privacyPolicy from '../content/legal/privacy-policy.md?raw'
 import termsAndConditions from '../content/legal/terms-and-conditions.md?raw'
 import accessibilityStatement from '../content/legal/accessibility-statement.md?raw'
@@ -23,7 +24,7 @@ export const router = createBrowserRouter([
       { path: 'all-resources', Component: Resources },
       { path: 'our-mission', Component: OurMission },
       { path: 'guides/go-big-or-shop-small', element: <Navigate replace to="/guides/big-box-vs-local-vs-online-jewelers" /> },
-      { path: 'guides/most-popular-trending-ring-styles-2026', element: <Navigate replace to="/guides/engagement-ring-trends-2026" /> },
+      ...legacyTrendsRoutes,
       { path: 'guides/:slug', Component: Article },
       { path: 'contact', Component: Contact },
       { path: 'privacy-policy', Component: () => <LegalPage title="Privacy Policy" document={privacyPolicy} /> },

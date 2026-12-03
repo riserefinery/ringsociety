@@ -19,7 +19,7 @@ import ResponsiveImage from '../components/ResponsiveImage'
 import ArticleCallout from '../components/ArticleCallout'
 import { getCachedCmsArticle, getCmsArticle, prefetchCmsArticle } from '../sanity/queries'
 import { fadeUp, staggerContainer } from '../lib/motion'
-import { articleMetadata, articleStructuredData, SITE_ROBOTS_BASELINE } from '../lib/articleSeo'
+import { articleDocumentTitle, articleMetadata, articleStructuredData, SITE_ROBOTS_BASELINE } from '../lib/articleSeo'
 
 /* ---------- icons ---------- */
 
@@ -690,7 +690,7 @@ export default function Article() {
       document.head.appendChild(canonicalLink)
     }
 
-    document.title = metadata.noIndex ? `${shareTitle} | Ring Society` : shareTitle
+    document.title = articleDocumentTitle(shareTitle, metadata.noIndex)
     upsert('meta[name="description"]', 'name', shareDescription)
     upsert('meta[property="og:title"]', 'property', shareTitle)
     upsert('meta[property="og:description"]', 'property', shareDescription)

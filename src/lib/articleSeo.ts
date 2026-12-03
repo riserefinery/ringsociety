@@ -16,10 +16,19 @@ export const APPROVED_ARTICLE_SLUGS = [
   'what-drives-diamond-pricing',
   '4cs-of-diamonds',
   'engagement-ring-budgets',
+  'ideal-diamond-cut',
+  'engagement-ring-trends-2027',
 ] as const
 export const APPROVED_ARTICLE_PATHS = APPROVED_ARTICLE_SLUGS.map((slug) => `/guides/${slug}`)
 export const CANONICAL_ORIGIN = 'https://ringsociety.com'
 export const SITE_ROBOTS_BASELINE = 'noindex, nofollow'
+
+/** Preserve supplied titles unless an unbranded noindex title needs the legacy suffix. */
+export function articleDocumentTitle(title: string, noIndex: boolean): string {
+  return noIndex && !/(?:^|[^\p{L}\p{N}])Ring\s+Society\s*$/iu.test(title)
+    ? `${title} | Ring Society`
+    : title
+}
 
 export function isApprovedArticleSlug(slug: string): boolean {
   return (APPROVED_ARTICLE_SLUGS as readonly string[]).includes(slug)
