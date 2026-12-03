@@ -91,7 +91,7 @@ export default function Resources() {
       />
       <section className="mx-auto w-full max-w-[1440px] px-5 pt-12 md:px-10 md:pt-16">
         <h2 className="sr-only">All engagement ring guides and articles</h2>
-        <Stagger key={selected} className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <Stagger key={selected} className="grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3">
           {visible.map((a) => {
             // A published CMS card can refine its title after the fallback has rendered.
             // Keep the motion wrapper keyed to the canonical route so that refinement
