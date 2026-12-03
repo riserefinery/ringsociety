@@ -166,8 +166,10 @@ export type Article = Card & { filters: FilterKey[] }
 const cmsSlugByTitle: Record<string, string> = {
   'How to Buy an Engagement Ring': 'how-to-buy-an-engagement-ring',
   'How to Choose A Jeweler: Our 10-Point Framework': 'how-to-choose-a-jeweler',
-  'The Most Popular & Trending Ring Styles and Diamond Shapes in 2026': 'engagement-ring-trends-2026',
-  'The Most Popular & Trending Ring Styles and Diamonds in 2026': 'engagement-ring-trends-2026',
+  'The Most Popular & Trending Ring Styles and Diamond Shapes in 2026': 'engagement-ring-trends-2027',
+  'The Most Popular & Trending Ring Styles and Diamonds in 2026': 'engagement-ring-trends-2027',
+  'The Most Popular & Trending Ring Styles and Diamond Shapes in 2027': 'engagement-ring-trends-2027',
+  'The Most Popular & Trending Ring Styles and Diamonds in 2027': 'engagement-ring-trends-2027',
   'Engagement Rings with Hidden Halos: The Subtle Sparkle Trend': 'engagement-rings-with-hidden-halos',
   'Engagement Ring Budgets: How Much Should You Spend?': 'engagement-ring-budgets',
   'The Complete Guide to Engagement Ring Settings & Styles': 'engagement-ring-settings-and-styles',
@@ -210,7 +212,7 @@ export const allArticles: Article[] = [
   },
   {
     category: 'Trends',
-    title: 'The Most Popular & Trending Ring Styles and Diamond Shapes in 2026',
+    title: 'The Most Popular & Trending Ring Styles and Diamond Shapes in 2027',
     cta: 'trending diamond rings',
     image: IMAGES.trending,
     alt: 'A brilliant-cut diamond ring resting on textured fabric',

@@ -21,7 +21,7 @@ import { renderApprovedArticle } from '../src/entry-article-prerender'
 import { bootstrapApprovedArticleSnapshot } from '../src/lib/approvedArticleSnapshot'
 
 const shell = '<html><head><title>Site</title><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div></body></html>'
-const held = ['ideal-diamond-cut', 'engagement-ring-trends-2026']
+const held = ['unapproved-guide', 'engagement-ring-trends-2026']
 function cmsPost(slug: string) {
   return {
     _id: `post-${slug}`, slug, title: `Published title ${slug}`, excerpt: `Published excerpt ${slug}`,
@@ -75,6 +75,30 @@ describe('published CMS to real article prerender', () => {
     state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
     await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: engagement-ring-budgets/)
     expect(state.seed).not.toHaveBeenCalled()
+  })
+  it('uses the retained trends ID only after the published 2027 slug, canonical and indexing flag match', async () => {
+    const post = { ...cmsPost('engagement-ring-trends-2027'), _id: 'post-most-popular-trending-ring-styles-2026' }
+    state.posts = [{ ...post, slug: 'engagement-ring-trends-2026' }]
+    await expect(renderApprovedArticle('engagement-ring-trends-2027')).rejects.toThrow(/slug mismatch/)
+    state.posts = [{ ...post, seo: { ...post.seo, canonicalPath: '/guides/engagement-ring-trends-2026' } }]
+    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/canonical path mismatch/)
+    state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
+    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval/)
+    state.posts = [post]
+    expect((await renderApprovedArticle(post.slug)).meta.canonical).toBe('https://ringsociety.com/guides/engagement-ring-trends-2027')
+  })
+  it('renders CMS portable and related-guide links to the new URL in SSR and the hydration snapshot', async () => {
+    const post = cmsPost('engagement-ring-settings-and-styles')
+    const old = 'https://ringsociety.com/guides/engagement-ring-trends-2026'
+    state.posts = [{ ...post,
+      body: [...post.body, { _type: 'block', children: [{ text: 'Trends link', marks: ['l'] }], markDefs: [{ _key: 'l', _type: 'link', href: old }] }],
+      articleRelatedGuides: [{ title: 'Trends', url: old }],
+    }]
+    const result = await renderApprovedArticle(post.slug)
+    const html = composeApprovedArticleHtml(shell, result, post.slug)
+    expect(html).toContain('https://ringsociety.com/guides/engagement-ring-trends-2027')
+    expect(html).not.toContain(old)
+    expect(result.doc.articleRelatedGuides?.[0].url).toBe('https://ringsociety.com/guides/engagement-ring-trends-2027')
   })
   it.each(APPROVED_ARTICLE_SLUGS.slice(7))('preserves photos, responsive diagrams, mobile table markup and form in %s', async (slug) => {
     const post = cmsPost(slug)

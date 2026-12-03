@@ -13,7 +13,7 @@ function startsWithReducedMotion() {
 const discoverCards: Card[] = [
   {
     category: 'Trends',
-    title: 'The Most Popular & Trending Ring Styles and Diamonds in 2026',
+    title: 'The Most Popular & Trending Ring Styles and Diamonds in 2027',
     cta: 'trending diamond rings',
     image: IMAGES.trending,
     alt: 'A brilliant-cut diamond ring resting on textured fabric',

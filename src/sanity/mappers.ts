@@ -1,4 +1,5 @@
 import type { Article, ArticleBlock, ArticleCta, ArticleDoc, ArticleTableCell, FilterKey, Guide } from '../lib/content'
+import { canonicalGuideLink, canonicalGuideSlug } from '../lib/guidePaths'
 import { imageUrl } from './image'
 import type { CmsPortableBlock, CmsPost, CmsSidebarCta, CmsTopGuidesSelection } from './types'
 
@@ -6,7 +7,7 @@ function inlineFromBlock(block: CmsPortableBlock) {
   const links = new Map(
     (Array.isArray(block.markDefs) ? block.markDefs : [])
       .filter((definition) => definition && definition._key && definition._type === 'link' && typeof definition.href === 'string' && definition.href)
-      .map((definition) => [definition._key as string, definition.href as string]),
+      .map((definition) => [definition._key as string, canonicalGuideLink(definition.href as string)]),
   )
 
   return (Array.isArray(block.children) ? block.children : [])
@@ -125,7 +126,7 @@ function toCta(value: CmsSidebarCta | undefined): ArticleCta | undefined {
   const image = imageUrl(value?.image?.mainImage, 800)
   if (!value?.title || !value.label || !image) return undefined
 
-  return { title: value.title, label: value.label, image, background: value.background, to: value.to }
+  return { title: value.title, label: value.label, image, background: value.background, to: value.to ? canonicalGuideLink(value.to) : value.to }
 }
 
 export function toCmsCard(post: CmsPost): Article {
@@ -141,7 +142,7 @@ export function toCmsCard(post: CmsPost): Article {
     alt: post.heroImage?.alt ?? '',
     responsiveImage: post.heroImage,
     badge: post.articleLabel?.name,
-    to: post.slug ? `/guides/${post.slug}` : undefined,
+    to: post.slug ? `/guides/${canonicalGuideSlug(post.slug)}` : undefined,
     filters: toFilters(post),
   }
 }
@@ -179,7 +180,7 @@ export function toArticleDoc(post: CmsPost): ArticleDoc | null {
     noIndex: post.seo?.noIndex !== false,
     articleRelatedGuides: (post.articleRelatedGuides ?? [])
       .filter((guide) => Boolean(guide.title && guide.url))
-      .map((guide) => ({ title: guide.title as string, url: guide.url as string })),
+      .map((guide) => ({ title: guide.title as string, url: canonicalGuideLink(guide.url as string) })),
     sources: (post.sources ?? [])
       .filter((source) => Boolean(source.citation && source.url))
       .map((source) => ({ citation: source.citation as string, url: source.url as string })),
@@ -203,7 +204,7 @@ function toTopGuide(post: CmsPost): Guide | null {
   if (!post.slug || !post.title || !post.excerpt || !feature) return null
 
   return {
-    slug: post.slug,
+    slug: canonicalGuideSlug(post.slug),
     category: post.contentType || post.categories?.[0]?.title || 'Guide',
     badge: toTopGuideBadge(post),
     title: post.title,

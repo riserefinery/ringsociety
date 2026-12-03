@@ -55,7 +55,7 @@ const cards: Card[] = [
 
 const homeTitleGroups = [
   [
-    'The Most Popular & Trending Ring Styles and Diamonds in 2026',
+    'The Most Popular & Trending Ring Styles and Diamonds in 2027',
     'Engagement Rings with Hidden Halos: The Subtle Sparkle Trend',
     'Engagement Ring Budgets: How Much Should You Spend?',
   ],
@@ -274,7 +274,7 @@ for (const engine of engines) describe.skipIf(!engine.available)(`guide card res
     page.setDefaultTimeout(8000)
     let releaseCms!: () => void
     const cmsGate = new Promise<void>((resolveGate) => { releaseCms = resolveGate })
-    const slugs = ['how-to-buy-an-engagement-ring', 'how-to-choose-a-jeweler', 'engagement-ring-trends-2026']
+    const slugs = ['how-to-buy-an-engagement-ring', 'how-to-choose-a-jeweler', 'engagement-ring-trends-2027']
     const posts = cards.slice(0, 3).map((card, index) => ({
       _id: `post-${slugs[index]}`, slug: slugs[index], title: card.title, excerpt: card.excerpt,
       contentType: 'Guide', categories: [{ title: 'Diamonds', filterKey: 'diamonds' }],

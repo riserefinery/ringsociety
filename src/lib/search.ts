@@ -8,6 +8,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { sanityClient } from '../sanity/client'
 import { pillarGuides, allArticles, articleDocs, articlePathForTitle, FILTERS } from './content'
+import { canonicalGuideSlug, TRENDS_2027_PATH } from './guidePaths'
 
 export type SearchGroup = 'Guides' | 'Articles' | 'Categories'
 
@@ -49,7 +50,7 @@ function keywordsForTitle(title: string): string[] {
   return doc ? doc.keywordTags : []
 }
 
-// These six refreshed guides have verified current catalogue paths. Keep every
+// These refreshed guides have verified current catalogue paths. Keep every
 // other result's established destination, even when it differs from that path.
 const REFRESHED_ARTICLE_PATHS = new Set([
   '/guides/engagement-ring-settings-and-styles',
@@ -58,6 +59,8 @@ const REFRESHED_ARTICLE_PATHS = new Set([
   '/guides/natural-vs-lab-grown-diamonds',
   '/guides/which-diamond-shape-looks-biggest',
   '/guides/ultimate-guide-to-diamond-clarity',
+  '/guides/ideal-diamond-cut',
+  TRENDS_2027_PATH,
 ])
 
 function buildIndex(): SearchEntry[] {
@@ -66,7 +69,7 @@ function buildIndex(): SearchEntry[] {
   const add = (title: string, category: string, image: string | undefined, extraKeywords: string[], canonicalPath: string) => {
     const key = title.trim().toLowerCase()
     const group: SearchGroup = category === 'Guide' ? 'Guides' : 'Articles'
-    const keywords = [...extraKeywords, ...keywordsForTitle(title)]
+    const keywords = [...extraKeywords, ...keywordsForTitle(title), ...(canonicalPath === TRENDS_2027_PATH ? ['The Most Popular & Trending Ring Styles and Diamond Shapes in 2026'] : [])]
     const existing = byTitle.get(key)
     if (existing) {
       // enrich an already-seen title (e.g. article that is also a pillar guide)
@@ -139,7 +142,7 @@ export function navigationTitlesFromPosts(posts: unknown): ReadonlyMap<string, s
     const { slug, title } = post as { slug?: unknown; title?: unknown }
     if (typeof slug !== 'string' || !slug || /[/?#\s]/.test(slug) || slug === '.' || slug === '..') continue
     if (typeof title !== 'string' || !title.trim()) continue
-    const path = `/guides/${slug}`
+    const path = `/guides/${canonicalGuideSlug(slug)}`
     if (!titles.has(path)) titles.set(path, title.trim())
   }
   return titles

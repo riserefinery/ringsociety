@@ -17,7 +17,7 @@ async function main() {
   console.log('Building normal client assets and protected HTML shell…')
   await build({ root, mode: 'production', build: { outDir: path.join(root, 'dist'), emptyOutDir: true } })
 
-  console.log('Building isolated twelve-guide SSR entry…')
+  console.log('Building isolated fourteen-guide SSR entry…')
   await build({
     root,
     mode: 'production',
@@ -29,7 +29,7 @@ async function main() {
       sourcemap: false,
     },
   })
-  // Fails the whole build unless all twelve published records pass every guard.
+  // Fails the whole build unless all fourteen published records pass every guard.
   await prerenderApprovedArticle()
 }
 

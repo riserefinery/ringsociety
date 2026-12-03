@@ -33,6 +33,8 @@ const refreshedGuides = [
   { title: 'Natural vs. Lab-Grown Diamonds: The Honest, Unbiased Comparison', path: '/guides/natural-vs-lab-grown-diamonds' },
   { title: 'Which Diamond Shape Looks the Biggest?', path: '/guides/which-diamond-shape-looks-biggest' },
   { title: 'The Ultimate Guide to Diamond Clarity, and What it Means for Your Ring Choice & Budget', path: '/guides/ultimate-guide-to-diamond-clarity' },
+  { title: 'The Ideal Diamond Cut: How to Choose the Right Diamond for Your Ring Setting and Budget', path: '/guides/ideal-diamond-cut' },
+  { title: 'The Most Popular & Trending Ring Styles and Diamond Shapes in 2027', path: '/guides/engagement-ring-trends-2027' },
 ]
 
 const render = (child: React.ReactElement) => renderToStaticMarkup(createElement(MemoryRouter, null, child))
@@ -76,7 +78,7 @@ describe('navigation CMS title synchronization', () => {
     expect(SEARCH_INDEX.map((entry) => entry.to)).toEqual([
       '/guides/how-to-buy-an-engagement-ring',
       '/guides/how-to-choose-a-jeweler',
-      '/guides/the-most-popular-and-trending-ring-styles-and-diamond-shapes-in-2026',
+      '/guides/engagement-ring-trends-2027',
       '/guides/engagement-rings-with-hidden-halos',
       '/guides/engagement-ring-budgets',
       '/guides/engagement-ring-settings-and-styles',
@@ -87,7 +89,7 @@ describe('navigation CMS title synchronization', () => {
       '/guides/natural-vs-lab-grown-diamonds',
       '/guides/what-drives-diamond-pricing',
       '/guides/ultimate-guide-to-diamond-clarity',
-      '/guides/the-ideal-diamond-cut-how-to-choose-the-right-diamond-for-your-ring-setting-and-budget',
+      '/guides/ideal-diamond-cut',
       '/guides/big-box-vs-local-vs-online-jewelers',
       '/guides/the-definitive-engagement-ring-buying-guide-2026',
       '/all-resources?filter=most-loved',

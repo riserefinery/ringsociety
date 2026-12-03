@@ -280,6 +280,72 @@
       "dest": "/approved-articles/engagement-ring-budgets.html"
     },
     {
+      "src": "/guides/ideal-diamond-cut/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/ideal-diamond-cut",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/ideal-diamond-cut$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/ideal-diamond-cut.html"
+    },
+    {
+      "src": "/guides/engagement-ring-trends-2027/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/engagement-ring-trends-2027$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/engagement-ring-trends-2027.html"
+    },
+    {
+      "src": "/guides/engagement-ring-trends-2026(?:/(?:index(?:\\.html)?/?)?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/most-popular-trending-ring-styles-2026(?:/(?:index(?:\\.html)?/?)?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/the-most-popular-and-trending-ring-styles-and-diamond-shapes-in-2026(?:/(?:index(?:\\.html)?/?)?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
       "src": "/approved-articles/(.*)",
       "headers": {
         "X-Robots-Tag": "noindex, follow"
