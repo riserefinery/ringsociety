@@ -13,8 +13,9 @@ const expected = [
   'engagement-rings-with-hidden-halos', 'natural-vs-lab-grown-diamonds',
   'which-diamond-shape-looks-biggest', 'ultimate-guide-to-diamond-clarity',
   'big-box-vs-local-vs-online-jewelers', 'how-to-find-her-ring-size', 'what-drives-diamond-pricing',
+  '4cs-of-diamonds',
 ]
-const held = ['ideal-diamond-cut', 'engagement-ring-budgets', '4cs-of-diamonds', 'engagement-ring-trends-2026']
+const held = ['ideal-diamond-cut', 'engagement-ring-budgets', 'engagement-ring-trends-2026']
 const documentFor = (slug: string) => ({
   slug, title: `Title ${slug}`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`, noIndex: false,
   canonicalPath: `/guides/${slug}`,
@@ -24,7 +25,7 @@ const routes: any[] = config.routes
 const hostMatches = (route: any, host: string) => !route.has || route.has.every((rule: any) => rule.type !== 'host' || new RegExp(rule.value).test(host))
 const match = (route: any, path: string, host: string) => route.src && new RegExp(`^(?:${route.src})`).test(path) && hostMatches(route, host)
 
-describe('ten-guide indexing policy', () => {
+describe('eleven-guide indexing policy', () => {
   it('has exactly the explicitly authorized slugs in every build allowlist', () => {
     expect([...APPROVED_ARTICLE_SLUGS]).toEqual(expected)
     expect(approvedSlugs).toEqual(expected)
@@ -48,7 +49,7 @@ describe('ten-guide indexing policy', () => {
       expect(articleMetadata(doc, host).noIndex).toBe(true)
     }
   })
-  it.each([...held, 'another-guide'])('protects unapproved %s even if CMS noIndex is false', (slug) => {
+  it.each([...held, 'another-guide', '4cs-of-diamonds-extra', '4cs-of-diamond'])('protects unapproved %s even if CMS noIndex is false', (slug) => {
     const path = `/guides/${slug}`
     const doc = documentFor(slug)
     expect(isArticleIndexable(doc)).toBe(false)
@@ -76,6 +77,8 @@ describe('ten-guide indexing policy', () => {
     expect(routeIndex).toBeLessThan(socialIndex)
     expect(route.headers['X-Robots-Tag']).toBe('index, follow')
     expect(route.continue).not.toBe(true)
+    // The canonical route rewrites to an existing generated file with the default 200 status.
+    expect(route.status).toBeUndefined()
     expect(route.dest).toBe(`/approved-articles/${slug}.html`)
     expect(match(route, path, 'ringsociety.com')).toBe(true)
     for (const host of ['www.ringsociety.com', 'ringsociety-web.vercel.app', 'ringsocietyXcom', 'notringsociety.com']) {
@@ -107,7 +110,7 @@ describe('ten-guide indexing policy', () => {
     expect(read('api/guide-share.mjs')).toContain("res.setHeader('X-Robots-Tag', 'noindex, follow')")
     expect(read('api/guide-share.mjs')).toContain('shareDocument({ ...meta, noIndex: true })')
   })
-  it('emits a blocked default robots file and only the ten exact production guide allowances', async () => {
+  it('emits a blocked default robots file and only the eleven exact production guide allowances', async () => {
     const config = await resolveConfig({ root, configFile: resolve(root, 'vite.config.ts') }, 'build', 'production')
     const hook = config.plugins.find((plugin) => plugin.name === 'figma-site-configuration')?.generateBundle
     const generate = typeof hook === 'function' ? hook : hook?.handler
