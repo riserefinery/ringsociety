@@ -39,7 +39,7 @@ export default function GuideFeature({ guide, imageReady = true }: { guide: Guid
               </span>
             )}
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 [overflow-wrap:anywhere]">
             <p className="text-[11px] font-semibold uppercase tracking-[1.5px]" style={{ color: 'var(--muted)' }}>
               {category}
             </p>
@@ -59,8 +59,10 @@ export default function GuideFeature({ guide, imageReady = true }: { guide: Guid
       </section>
 
       {/* desktop */}
-      <section className="mx-auto hidden w-full max-w-[1440px] px-10 md:block">
-        <div className="relative overflow-hidden rounded-lg" style={{ background: '#31353d', aspectRatio: '1344 / 633', minHeight: 560 }}>
+      <section className="mx-auto hidden w-full min-w-0 max-w-[1440px] px-10 md:block">
+        <div className="relative grid w-full min-w-0 overflow-hidden rounded-lg" style={{ background: '#31353d', minHeight: 560 }}>
+          {/* Size the aspect ratio independently of the minimum height so it cannot force a wider flex item. */}
+          <div aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 w-full" style={{ aspectRatio: '1344 / 633' }} />
           <Link to={articlePath} aria-label={`Read ${title}`} className="absolute inset-0 block" prefetch="intent" onPointerDown={prefetchArticle} onPointerEnter={prefetchArticle} onFocus={prefetchArticle}>
             {imageReady && (
               <img
@@ -72,9 +74,9 @@ export default function GuideFeature({ guide, imageReady = true }: { guide: Guid
             )}
           </Link>
           <div className="pointer-events-none absolute inset-0" style={{ background: overlay }} />
-          <div className="absolute inset-0 flex items-center">
-            <div className="flex max-w-[560px] flex-col gap-9 px-[92px]" style={{ color: textColor }}>
-              <div className="flex items-center gap-5">
+          <div className="pointer-events-none relative col-start-1 row-start-1 flex min-w-0 items-center">
+            <div className="pointer-events-auto flex min-w-0 max-w-[560px] flex-col gap-9 px-[92px] py-12 [overflow-wrap:anywhere]" style={{ color: textColor }}>
+              <div className="flex flex-wrap items-center gap-5">
                 <span className="text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: textColor }}>
                   {category}
                 </span>

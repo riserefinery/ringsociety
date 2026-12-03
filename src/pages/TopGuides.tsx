@@ -67,7 +67,7 @@ export default function TopGuides() {
         aria-busy={!cmsResolved}
       >
         {guides.map((guide, index) => (
-          <Reveal key={guide.slug} className="w-full" startWhenReady={index === 0 ? firstFeatureReady : undefined}>
+          <Reveal key={guide.slug} className="w-full min-w-0" startWhenReady={index === 0 ? firstFeatureReady : undefined}>
             <GuideFeature guide={guide} imageReady={cmsResolved} />
           </Reveal>
         ))}
