@@ -47,7 +47,7 @@ function DiscoverGuides({ cmsCards }: { cmsCards: Card[] }) {
         <Reveal as="h2" className="text-[30px] leading-[1.2] tracking-[-0.5px] text-black md:text-[42px]">
           <span style={{ fontFamily: serif }}>Discover the Guides</span>
         </Reveal>
-        <Stagger className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <Stagger className="grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3">
           {discoverCards.map((c) => (
             <RevealItem key={c.title} className="h-full">
               <GuideCard card={cmsCardFor(c, cmsCards)} />
@@ -122,7 +122,7 @@ function EditorialSection({ cmsCards }: { cmsCards: Card[] }) {
       />
       <div>
         <h2 className="sr-only">More engagement ring guides and articles</h2>
-        <Stagger className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <Stagger className="grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3">
           {secondRowCards.map((c) => (
             <RevealItem key={c.title} className="h-full">
               <GuideCard card={cmsCardFor(c, cmsCards)} />
@@ -215,7 +215,7 @@ function MoreGuides({ cmsCards }: { cmsCards: Card[] }) {
   return (
     <section className="mx-auto w-full max-w-[1440px] px-5 md:px-10">
       <h2 className="sr-only">Diamond guides and expert perspectives</h2>
-      <Stagger className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <Stagger className="grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3">
           {thirdRowCards.map((c) => (
             <RevealItem key={c.title} className="h-full">
               <GuideCard card={cmsCardFor(c, cmsCards)} />

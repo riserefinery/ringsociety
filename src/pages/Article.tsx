@@ -987,7 +987,7 @@ export default function Article() {
           <h2 className="text-[32px] leading-[1.2] tracking-[-0.5px] text-black md:text-[42px]">
             <span style={{ fontFamily: serif }}>Explore More</span>
           </h2>
-          <div className="mt-9 grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="mt-9 grid grid-cols-1 gap-5 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-3">
             {related.map((c) => (
               <div key={c.title} className="h-full">
                 <GuideCard card={c} />
