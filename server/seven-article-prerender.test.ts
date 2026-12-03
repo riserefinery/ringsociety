@@ -21,7 +21,7 @@ import { renderApprovedArticle } from '../src/entry-article-prerender'
 import { bootstrapApprovedArticleSnapshot } from '../src/lib/approvedArticleSnapshot'
 
 const shell = '<html><head><title>Site</title><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div></body></html>'
-const held = ['ideal-diamond-cut', 'engagement-ring-budgets', 'engagement-ring-trends-2026']
+const held = ['ideal-diamond-cut', 'engagement-ring-trends-2026']
 function cmsPost(slug: string) {
   return {
     _id: `post-${slug}`, slug, title: `Published title ${slug}`, excerpt: `Published excerpt ${slug}`,
@@ -68,6 +68,12 @@ describe('published CMS to real article prerender', () => {
     const post = cmsPost('4cs-of-diamonds')
     state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
     await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: 4cs-of-diamonds/)
+    expect(state.seed).not.toHaveBeenCalled()
+  })
+  it('refuses the budget record until its published CMS flag is explicitly indexable', async () => {
+    const post = cmsPost('engagement-ring-budgets')
+    state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
+    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: engagement-ring-budgets/)
     expect(state.seed).not.toHaveBeenCalled()
   })
   it.each(APPROVED_ARTICLE_SLUGS.slice(7))('preserves photos, responsive diagrams, mobile table markup and form in %s', async (slug) => {
