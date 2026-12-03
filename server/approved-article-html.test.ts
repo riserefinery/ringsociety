@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { composeApprovedArticleHtml, serializeJson, approvedSlugs, writeApprovedArticleArtifacts } from '../scripts/prerender-approved-article.mjs'
 
 const shell = `<!doctype html><html><head><title>Old</title><meta name="description" content="one"><meta name="description" content="two"><meta name="robots" content="noindex, nofollow"><meta property="og:title" content="Old"><link rel="canonical" href="https://ringsociety.com/"><script type="application/ld+json">{}</script><script type="module" src="/assets/app-a1.js"></script><link rel="stylesheet" href="/assets/app-a1.css"></head><body><div id="root"></div></body></html>`
-const held = ['ideal-diamond-cut', 'engagement-ring-budgets', '4cs-of-diamonds', 'engagement-ring-trends-2026']
+const held = ['ideal-diamond-cut', 'engagement-ring-budgets', 'engagement-ring-trends-2026']
 function resultFor(slug: string) {
   const doc = {
     slug, title: `Article <${slug}>`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`,
@@ -28,7 +28,13 @@ describe('approved article initial HTML', () => {
     expect(html).toContain(`<meta name="description" content="Approved &amp; exact ${slug}" />`)
     expect(html).toContain(`<link rel="canonical" href="https://ringsociety.com/guides/${slug}" />`)
     expect(html).toContain(`<meta property="og:url" content="https://ringsociety.com/guides/${slug}" />`)
+    expect(html).toContain(`<meta property="og:title" content="SEO title ${slug}" />`)
+    expect(html).toContain(`<meta property="og:description" content="Approved &amp; exact ${slug}" />`)
+    expect(html).toContain(`<meta property="og:image" content="https://cdn.sanity.io/${slug}.jpg" />`)
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />')
     expect(html).toContain(`<meta name="twitter:title" content="SEO title ${slug}" />`)
+    expect(html).toContain(`<meta name="twitter:description" content="Approved &amp; exact ${slug}" />`)
+    expect(html).toContain(`<meta name="twitter:image" content="https://cdn.sanity.io/${slug}.jpg" />`)
     expect(html).toContain('<meta name="robots" content="index, follow" />')
     expect(html).toContain(`/assets/app-a1.js`)
     expect(html).toContain(`/assets/app-a1.css`)
@@ -76,7 +82,7 @@ describe('approved article initial HTML', () => {
   it.each(held)('refuses to compose held %s even with otherwise valid indexable data', (slug) => {
     expect(() => composeApprovedArticleHtml(shell, resultFor(slug), slug)).toThrow(/unapproved/)
   })
-  it('writes all ten distinct artifacts together and removes stale output on any late failure', async () => {
+  it('writes all eleven distinct artifacts together and removes stale output on any late failure', async () => {
     const temporary = await mkdtemp(join(tmpdir(), 'ring-society-indexing-'))
     const directory = join(temporary, 'approved-articles')
     const entry = { CANONICAL_ORIGIN: 'https://ringsociety.com', APPROVED_ARTICLE_SLUGS: approvedSlugs, renderApprovedArticle: async (slug: string) => resultFor(slug) }
@@ -85,7 +91,7 @@ describe('approved article initial HTML', () => {
       await writeFile(join(directory, 'stale.html'), 'stale')
       for (const slug of held) await writeFile(join(directory, `${slug}.html`), 'stale held artifact')
       const files = await writeApprovedArticleArtifacts(shell, entry, directory)
-      expect(files).toHaveLength(10)
+      expect(files).toHaveLength(11)
       expect((await readdir(directory)).sort()).toEqual(approvedSlugs.map((slug: string) => `${slug}.html`).sort())
       for (const slug of approvedSlugs) expect(await readFile(join(directory, `${slug}.html`), 'utf8')).toContain(`Actual CMS body ${slug}`)
       const failingEntry = { ...entry, renderApprovedArticle: async (slug: string) => {

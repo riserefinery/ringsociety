@@ -238,6 +238,27 @@
       "dest": "/approved-articles/what-drives-diamond-pricing.html"
     },
     {
+      "src": "/guides/4cs-of-diamonds/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/4cs-of-diamonds",
+        "X-Robots-Tag": "noindex, follow"
+      }
+    },
+    {
+      "src": "/guides/4cs-of-diamonds$",
+      "has": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "index, follow"
+      },
+      "dest": "/approved-articles/4cs-of-diamonds.html"
+    },
+    {
       "src": "/approved-articles/(.*)",
       "headers": {
         "X-Robots-Tag": "noindex, follow"

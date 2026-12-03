@@ -21,7 +21,7 @@ import { renderApprovedArticle } from '../src/entry-article-prerender'
 import { bootstrapApprovedArticleSnapshot } from '../src/lib/approvedArticleSnapshot'
 
 const shell = '<html><head><title>Site</title><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div></body></html>'
-const held = ['ideal-diamond-cut', 'engagement-ring-budgets', '4cs-of-diamonds', 'engagement-ring-trends-2026']
+const held = ['ideal-diamond-cut', 'engagement-ring-budgets', 'engagement-ring-trends-2026']
 function cmsPost(slug: string) {
   return {
     _id: `post-${slug}`, slug, title: `Published title ${slug}`, excerpt: `Published excerpt ${slug}`,
@@ -63,6 +63,12 @@ describe('published CMS to real article prerender', () => {
     expect(html).toContain(`href="https://ringsociety.com/guides/${slug}"`)
     expect(JSON.parse(html.match(/id="ring-society-approved-article" type="application\/json">(.*?)<\/script>/)![1])).toEqual(result.doc)
     expect(JSON.parse(html.match(/id="ring-society-article-schema" type="application\/ld\+json">(.*?)<\/script>/)![1]).mainEntityOfPage).toBe(`https://ringsociety.com/guides/${slug}`)
+  })
+  it('refuses the 4Cs record until its published CMS flag is explicitly indexable', async () => {
+    const post = cmsPost('4cs-of-diamonds')
+    state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
+    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: 4cs-of-diamonds/)
+    expect(state.seed).not.toHaveBeenCalled()
   })
   it.each(APPROVED_ARTICLE_SLUGS.slice(7))('preserves photos, responsive diagrams, mobile table markup and form in %s', async (slug) => {
     const post = cmsPost(slug)

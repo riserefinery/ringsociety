@@ -14,6 +14,7 @@ export const APPROVED_ARTICLE_SLUGS = [
   'big-box-vs-local-vs-online-jewelers',
   'how-to-find-her-ring-size',
   'what-drives-diamond-pricing',
+  '4cs-of-diamonds',
 ] as const
 export const APPROVED_ARTICLE_PATHS = APPROVED_ARTICLE_SLUGS.map((slug) => `/guides/${slug}`)
 export const CANONICAL_ORIGIN = 'https://ringsociety.com'
