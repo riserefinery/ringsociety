@@ -90,24 +90,35 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
   afterAll(async () => { await browser?.close(); await server?.close() })
 
   async function routeFixture(context: BrowserContext, requestedImages: string[] = []) {
+    const nonGet: string[] = []
+    await context.addInitScript(() => {
+      document.addEventListener('submit', (event) => { event.preventDefault(); event.stopImmediatePropagation() }, true)
+      HTMLFormElement.prototype.submit = function () {}
+      HTMLFormElement.prototype.requestSubmit = function () {}
+    })
     await context.route('**/*', async (route) => {
-      const url = new URL(route.request().url())
+      const request = route.request()
+      if (request.method() !== 'GET') { nonGet.push(request.method()); return route.abort() }
+      const url = new URL(request.url())
       if (url.origin !== origin) return route.abort()
       if (url.pathname === '/fixture') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="/server/fixtures/article-editorial-browser.tsx"></script></body></html>' })
       if (url.pathname.startsWith('/__images/')) {
         requestedImages.push(url.pathname)
+        if (!['/__images/hero.webp', '/__images/editorial.webp', '/__images/editorial-square.svg', '/__images/diagram-desktop.webp', '/__images/diagram-mobile.webp'].includes(url.pathname)) return route.abort()
         if (url.pathname.endsWith('editorial-square.svg')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="green"/></svg>' })
         // A real 40x50 WebP, kept inline so this test requires no network or private assets.
         return route.fulfill({ contentType: 'image/webp', body: Buffer.from('UklGRjwAAABXRUJQVlA4IDAAAABQAwCdASooADIAPm02mEkkIyKhIqgAgA2JaQAAE/GOHwhFgAD+9imd6uw8gAAAAAA=', 'base64') })
       }
+      if (request.resourceType() === 'image') return route.abort()
       return route.continue()
     })
+    return nonGet
   }
 
   it.each([375, 767, 768, 1440, 1920])('keeps widths, source selection, accessibility and zoom correct at %ipx', async (width) => {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
     const requestedImages: string[] = []
-    await routeFixture(context, requestedImages)
+    const nonGet = await routeFixture(context, requestedImages)
     const page = await context.newPage()
     try {
       await page.goto(`${origin}/fixture`)
@@ -167,6 +178,7 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
       expect(gallerySrc).toBe(width < 768 ? '/__images/diagram-mobile.webp' : '/__images/diagram-desktop.webp')
       await close.click()
       expect(await close.count()).toBe(0)
+      expect(nonGet).toEqual([])
     } finally {
       await context.close()
     }
@@ -176,16 +188,18 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
     ['big-box-vs-local-vs-online-jewelers', true],
     ['how-to-find-her-ring-size', true],
     ['what-drives-diamond-pricing', true],
+    ['engagement-ring-trends-2027', true],
     ['how-to-buy-an-engagement-ring', false],
+    ['engagement-ring-trends-2027-other', false],
   ])('sizes portrait and square photos for %s without changing other image types', async (slug, fullWidth) => {
-    const context = await browser.newContext({ viewport: { width: 375, height: 900 }, reducedMotion: 'reduce' })
-    await routeFixture(context)
+    const context = await browser.newContext({ viewport: { width: 375, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const nonGet = await routeFixture(context)
     const page = await context.newPage()
     try {
       await page.goto(`${origin}/fixture?slug=${slug}`)
       await page.locator('figure img[alt="Editorial square"]').waitFor()
       await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('figure img')].every((img) => img.complete && img.naturalWidth > 0))
-      for (const width of [320, 375, 767, 768, 1024, 1440, 1920]) {
+      for (const width of [320, 375, 390, 767, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
         const layout = await page.evaluate(() => {
           const rect = (element: Element) => {
@@ -216,6 +230,7 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
         }
         expect(layout.diagram.figure.width).toBeCloseTo(layout.body.width, 0)
       }
+      expect(nonGet).toEqual([])
     } finally {
       await context.close()
     }
