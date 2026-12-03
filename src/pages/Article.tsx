@@ -162,16 +162,26 @@ function Lightbox({
 
 /* ---------- body renderer ---------- */
 
+// Only these guides have requested full-column editorial photos; retain the
+// established capped presentation for editorial images in other guides.
+const fullWidthEditorialGuideSlugs = new Set([
+  'big-box-vs-local-vs-online-jewelers',
+  'how-to-find-her-ring-size',
+  'what-drives-diamond-pricing',
+])
+
 export function ArticleBody({
   intro,
   body,
   onZoom,
   galleryIndexOf,
+  fullWidthEditorialImages = false,
 }: {
   intro: ArticleBlock[]
   body: ArticleBlock[]
   onZoom: (i: number) => void
   galleryIndexOf: (src: string) => number
+  fullWidthEditorialImages?: boolean
 }) {
   const Divider = () => <div className="h-px w-full bg-[#abb7b1]/20" />
 
@@ -381,7 +391,7 @@ export function ArticleBody({
         const gi = galleryIndexOf(block.src)
         const isEditorial = block.displayStyle === 'editorial'
         return (
-          <figure key={key} className={isEditorial ? 'flex w-full flex-col gap-3 self-center md:max-w-[640px]' : 'flex flex-col gap-3'}>
+          <figure key={key} className={isEditorial ? `flex w-full flex-col gap-3 self-center${fullWidthEditorialImages ? '' : ' md:max-w-[640px]'}` : 'flex flex-col gap-3'}>
             <div className="group relative overflow-hidden rounded-[8px]">
               <ResponsiveImage
                 fallbackSrc={block.src}
@@ -933,6 +943,7 @@ export default function Article() {
               body={doc.body}
               onZoom={(i) => setLightbox(i)}
               galleryIndexOf={galleryIndexOf}
+              fullWidthEditorialImages={fullWidthEditorialGuideSlugs.has(doc.slug)}
             />
             <ArticleEndMatter
               relatedGuides={doc.articleRelatedGuides ?? []}

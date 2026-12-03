@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { existsSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { resolve } from 'node:path'
-import { chromium, type Browser } from 'playwright'
+import { chromium, type Browser, type BrowserContext } from 'playwright'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { createServer, type ViteDevServer } from 'vite'
@@ -39,6 +39,10 @@ describe('editorial native inline image mapping and rendering', () => {
     expect(photo).toMatchObject({ type: 'image', alt: 'Portrait', displayStyle: 'editorial', caption: 'Stored caption', note: 'Stored note' })
     expect(photo.src).toContain('0df3fc7b885df0685b0863614a7399bc620391f7-1600x2000.webp')
     expect(photo.src).toContain('w=1440')
+    const params = new URL(photo.src).searchParams
+    expect(params.get('fit')).toBe('max')
+    expect(params.has('h')).toBe(false)
+    expect(params.has('rect')).toBe(false)
     expect(photo.mobileSrc).toContain('w=900')
     for (const style of [undefined, 'standard', 'unexpected']) {
       const graphic = mapImage({ ...source, displayStyle: style } as CmsPortableBlock)
@@ -85,20 +89,25 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
   }, 30000)
   afterAll(async () => { await browser?.close(); await server?.close() })
 
-  it.each([375, 767, 768, 1440, 1920])('keeps widths, source selection, accessibility and zoom correct at %ipx', async (width) => {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
-    const requestedImages: string[] = []
+  async function routeFixture(context: BrowserContext, requestedImages: string[] = []) {
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return route.abort()
       if (url.pathname === '/fixture') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="/server/fixtures/article-editorial-browser.tsx"></script></body></html>' })
       if (url.pathname.startsWith('/__images/')) {
         requestedImages.push(url.pathname)
+        if (url.pathname.endsWith('editorial-square.svg')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="green"/></svg>' })
         // A real 40x50 WebP, kept inline so this test requires no network or private assets.
         return route.fulfill({ contentType: 'image/webp', body: Buffer.from('UklGRjwAAABXRUJQVlA4IDAAAABQAwCdASooADIAPm02mEkkIyKhIqgAgA2JaQAAE/GOHwhFgAD+9imd6uw8gAAAAAA=', 'base64') })
       }
       return route.continue()
     })
+  }
+
+  it.each([375, 767, 768, 1440, 1920])('keeps widths, source selection, accessibility and zoom correct at %ipx', async (width) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
+    const requestedImages: string[] = []
+    await routeFixture(context, requestedImages)
     const page = await context.newPage()
     try {
       await page.goto(`${origin}/fixture`)
@@ -158,6 +167,55 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
       expect(gallerySrc).toBe(width < 768 ? '/__images/diagram-mobile.webp' : '/__images/diagram-desktop.webp')
       await close.click()
       expect(await close.count()).toBe(0)
+    } finally {
+      await context.close()
+    }
+  }, 30000)
+
+  it.each([
+    ['big-box-vs-local-vs-online-jewelers', true],
+    ['how-to-find-her-ring-size', true],
+    ['what-drives-diamond-pricing', true],
+    ['how-to-buy-an-engagement-ring', false],
+  ])('sizes portrait and square photos for %s without changing other image types', async (slug, fullWidth) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 900 }, reducedMotion: 'reduce' })
+    await routeFixture(context)
+    const page = await context.newPage()
+    try {
+      await page.goto(`${origin}/fixture?slug=${slug}`)
+      await page.locator('figure img[alt="Editorial square"]').waitFor()
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('figure img')].every((img) => img.complete && img.naturalWidth > 0))
+      for (const width of [320, 375, 767, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 })
+        const layout = await page.evaluate(() => {
+          const rect = (element: Element) => {
+            const r = element.getBoundingClientRect()
+            return { width: r.width, height: r.height, left: r.left, right: r.right }
+          }
+          const body = [...document.querySelectorAll('p')].find((p) => p.textContent === 'Fixture introduction')!
+          const measure = (alt: string) => {
+            const image = document.querySelector<HTMLImageElement>(`figure img[alt="${alt}"]`)!
+            return { image: rect(image), figure: rect(image.closest('figure')!), naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight }
+          }
+          return {
+            body: rect(body), portrait: measure('Editorial portrait'), square: measure('Editorial square'),
+            diagram: measure('Existing diagram'), overflow: document.documentElement.scrollWidth > innerWidth,
+          }
+        })
+        const expectedWidth = !fullWidth && width >= 768 ? Math.min(layout.body.width, 640) : layout.body.width
+        expect(layout.overflow).toBe(false)
+        for (const photo of [layout.portrait, layout.square]) {
+          expect(photo.figure.width).toBeCloseTo(expectedWidth, 0)
+          expect(photo.image.width).toBeCloseTo(expectedWidth, 0)
+          expect(photo.image.height / photo.image.width).toBeCloseTo(photo.naturalHeight / photo.naturalWidth, 2)
+          expect(photo.figure.left + photo.figure.right).toBeCloseTo(layout.body.left + layout.body.right, 0)
+          if (fullWidth) {
+            expect(photo.image.left).toBeCloseTo(layout.body.left, 0)
+            expect(photo.image.right).toBeCloseTo(layout.body.right, 0)
+          }
+        }
+        expect(layout.diagram.figure.width).toBeCloseTo(layout.body.width, 0)
+      }
     } finally {
       await context.close()
     }
