@@ -5,7 +5,8 @@ import { headerNav } from '../lib/nav'
 import MobileNav from './MobileNav'
 import SearchOverlay from './SearchOverlay'
 import { SearchIcon } from './ui'
-import { getCmsSiteSettings } from '../sanity/queries'
+import { getCachedCmsSiteSettings, getCmsSiteSettings } from '../sanity/queries'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 
 const COMPACT_HEADER_ENTER_SCROLL_Y = 48
 const COMPACT_HEADER_EXIT_SCROLL_Y = 16
@@ -13,11 +14,12 @@ const DEFAULT_HELLO_BAR_TEXT = 'Your trusted guide to the perfect Engagement rin
 
 /** Universal site header + nav. Shared across every page. */
 function Header({ showHelloBar }: { showHelloBar: boolean }) {
+  const snapshot = useCorePageSnapshot()
   const nav = headerNav.slice(0, 2)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [helloBarText, setHelloBarText] = useState<string | null>(null)
+  const [helloBarText, setHelloBarText] = useState<string | null>(() => (snapshot ? snapshot.siteSettings : getCachedCmsSiteSettings())?.helloBarText || null)
 
   useEffect(() => {
     const onScroll = () => {

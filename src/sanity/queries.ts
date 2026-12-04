@@ -1,7 +1,29 @@
 import { sanityClient } from './client'
+import { setCachedCoreNavigationTitles } from './coreNavigationCache'
 import { toArticleDoc, toCmsCards } from './mappers'
 import type { CmsPageDocument, CmsPost, CmsSiteSettings, CmsTopGuidesDocument } from './types'
-import type { ArticleDoc } from '../lib/content'
+import type { Article, ArticleDoc } from '../lib/content'
+
+export type CmsCorePageType = 'blogLanding' | 'missionPage' | 'contactPage'
+export type CorePageSnapshot = {
+  cards: Article[]
+  pages: Partial<Record<CmsCorePageType, CmsPageDocument | null>>
+  topGuides: CmsTopGuidesDocument | null
+  siteSettings: CmsSiteSettings | null
+}
+
+// A render-local/public build snapshot supplies the initial paint, never a token or draft.
+// Normal effects still request fresh CMS data after the client mounts.
+let coreSnapshot: CorePageSnapshot | null = null
+export function seedCorePageSnapshot(snapshot: CorePageSnapshot | null) {
+  coreSnapshot = snapshot
+  setCachedCoreNavigationTitles((snapshot?.cards ?? []).flatMap((card) =>
+    card.to && card.title ? [[card.to, card.title] as [string, string]] : []))
+}
+export function getCachedCmsArticleCards() { return coreSnapshot?.cards ?? null }
+export function getCachedCmsPage(type: CmsCorePageType) { return coreSnapshot?.pages[type] ?? null }
+export function getCachedCmsTopGuidesPage() { return coreSnapshot?.topGuides ?? null }
+export function getCachedCmsSiteSettings() { return coreSnapshot?.siteSettings ?? null }
 
 const articleRequestCache = new Map<string, Promise<ReturnType<typeof toArticleDoc> | null>>()
 const articleResultCache = new Map<string, ReturnType<typeof toArticleDoc> | null>()
@@ -41,7 +63,7 @@ const postProjection = `{
 }`
 
 export async function getCmsArticleCards() {
-  if (!sanityClient) return []
+  if (!sanityClient) return getCachedCmsArticleCards() ?? []
 
   try {
     const posts = await sanityClient.fetch<CmsPost[]>(
@@ -49,7 +71,7 @@ export async function getCmsArticleCards() {
     )
     return toCmsCards(posts)
   } catch {
-    return []
+    return getCachedCmsArticleCards() ?? []
   }
 }
 
@@ -96,6 +118,12 @@ export function seedCmsArticle(article: ArticleDoc) {
   articleRequestCache.set(article.slug, Promise.resolve(article))
 }
 
+/** Release a temporary server-render seed after the synchronous render has finished. */
+export function unseedCmsArticle(slug: string) {
+  articleResultCache.delete(slug)
+  articleRequestCache.delete(slug)
+}
+
 /** Prewarm the CMS record before a card navigation without blocking the interaction. */
 export function prefetchCmsArticle(slug: string | undefined) {
   if (slug) void getCmsArticle(slug)
@@ -130,34 +158,35 @@ const topGuidesProjection = `{
   }
 }`
 
-export async function getCmsPage(documentType: 'blogLanding' | 'topGuidesLanding' | 'missionPage' | 'contactPage') {
-  if (!sanityClient) return null
+export async function getCmsPage(documentType: CmsCorePageType | 'topGuidesLanding') {
+  if (!sanityClient) return documentType === 'topGuidesLanding' ? getCachedCmsTopGuidesPage() : getCachedCmsPage(documentType)
 
   try {
     return await sanityClient.fetch<CmsPageDocument | null>(`*[_type == $documentType][0] ${pageProjection}`, { documentType })
   } catch {
-    return null
+    return documentType === 'topGuidesLanding' ? getCachedCmsTopGuidesPage() : getCachedCmsPage(documentType)
   }
 }
 
 export async function getCmsTopGuidesPage() {
-  if (!sanityClient) return null
+  if (!sanityClient) return getCachedCmsTopGuidesPage()
 
   if (topGuidesRequestCache) return topGuidesRequestCache
 
   topGuidesRequestCache = sanityClient
     .fetch<CmsTopGuidesDocument | null>(`*[_type == "topGuidesLanding"][0] ${topGuidesProjection}`)
-    .catch(() => null)
+    .then((page) => page?.selectedPosts?.length ? page : getCachedCmsTopGuidesPage() ?? page)
+    .catch(() => getCachedCmsTopGuidesPage())
 
   return topGuidesRequestCache
 }
 
 export async function getCmsSiteSettings() {
-  if (!sanityClient) return null
+  if (!sanityClient) return getCachedCmsSiteSettings()
 
   try {
     return await sanityClient.fetch<CmsSiteSettings | null>(' *[_type == "siteSettings"][0]{helloBarText}')
   } catch {
-    return null
+    return getCachedCmsSiteSettings()
   }
 }

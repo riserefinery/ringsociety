@@ -1,4 +1,5 @@
 import type { ArticleBlock, ArticleDoc } from './content'
+import { LEGACY_TRENDS_SLUGS } from './guidePaths'
 
 // Keep the original exports for callers that refer to the first released guide.
 export const APPROVED_ARTICLE_SLUG = 'how-to-buy-an-engagement-ring'
@@ -21,7 +22,7 @@ export const APPROVED_ARTICLE_SLUGS = [
 ] as const
 export const APPROVED_ARTICLE_PATHS = APPROVED_ARTICLE_SLUGS.map((slug) => `/guides/${slug}`)
 export const CANONICAL_ORIGIN = 'https://ringsociety.com'
-export const SITE_ROBOTS_BASELINE = 'noindex, nofollow'
+export const SITE_ROBOTS_BASELINE = 'index, follow'
 
 /** Preserve supplied titles unless an unbranded noindex title needs the legacy suffix. */
 export function articleDocumentTitle(title: string, noIndex: boolean): string {
@@ -34,9 +35,10 @@ export function isApprovedArticleSlug(slug: string): boolean {
   return (APPROVED_ARTICLE_SLUGS as readonly string[]).includes(slug)
 }
 
-/** Only a specifically authorized guide with its own canonical path may be indexed. */
+/** Published guides on the canonical production host are indexable. Drafts never reach this mapper. */
 export function isArticleIndexable(doc: ArticleDoc, hostname = 'ringsociety.com') {
-  return hostname === 'ringsociety.com' && isApprovedArticleSlug(doc.slug) && doc.noIndex === false
+  return hostname === 'ringsociety.com' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(doc.slug)
+    && !(LEGACY_TRENDS_SLUGS as readonly string[]).includes(doc.slug)
     && (doc.canonicalPath == null || doc.canonicalPath === `/guides/${doc.slug}`)
 }
 

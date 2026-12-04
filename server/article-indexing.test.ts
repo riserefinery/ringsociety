@@ -2,135 +2,109 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveConfig } from 'vite'
-import { APPROVED_ARTICLE_PATHS, APPROVED_ARTICLE_SLUGS, articleMetadata, articleStructuredData, isArticleIndexable, SITE_ROBOTS_BASELINE } from '../src/lib/articleSeo'
+import { articleMetadata, articleStructuredData, isArticleIndexable, SITE_ROBOTS_BASELINE } from '../src/lib/articleSeo'
 import type { ArticleDoc } from '../src/lib/content'
-import { approvedSlugs } from '../scripts/prerender-approved-article.mjs'
+import { LEGACY_TRENDS_SLUGS } from '../src/lib/guidePaths'
 
 const root = resolve(import.meta.dirname, '..')
-const read = (relativePath: string) => readFileSync(resolve(root, relativePath), 'utf8')
-const expected = [
-  'how-to-buy-an-engagement-ring', 'engagement-ring-settings-and-styles', 'how-to-choose-a-jeweler',
-  'engagement-rings-with-hidden-halos', 'natural-vs-lab-grown-diamonds',
-  'which-diamond-shape-looks-biggest', 'ultimate-guide-to-diamond-clarity',
-  'big-box-vs-local-vs-online-jewelers', 'how-to-find-her-ring-size', 'what-drives-diamond-pricing',
-  '4cs-of-diamonds',
-  'engagement-ring-budgets',
-  'ideal-diamond-cut', 'engagement-ring-trends-2027',
-]
-const held = ['unapproved-guide']
-const documentFor = (slug: string) => ({
-  slug, title: `Title ${slug}`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`, noIndex: false,
-  canonicalPath: `/guides/${slug}`,
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
+const routes: any[] = JSON.parse(read('vercel.json')).routes
+const matches = (route: any, path: string, host: string) => {
+  const ruleMatches = (rule: any) => rule.type !== 'host' || new RegExp(rule.value).test(host)
+  return Boolean(route.src && new RegExp(`^(?:${route.src})`).test(path)
+    && (!route.has || route.has.every(ruleMatches))
+    && (!route.missing || route.missing.every((rule: any) => !ruleMatches(rule))))
+}
+const docFor = (slug: string, noIndex?: boolean) => ({
+  slug, title: `Title ${slug}`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`,
+  noIndex, canonicalPath: `/guides/${slug}`,
 } as ArticleDoc)
-const config = JSON.parse(read('vercel.json'))
-const routes: any[] = config.routes
-const hostMatches = (route: any, host: string) => !route.has || route.has.every((rule: any) => rule.type !== 'host' || new RegExp(rule.value).test(host))
-const match = (route: any, path: string, host: string) => route.src && new RegExp(`^(?:${route.src})`).test(path) && hostMatches(route, host)
+const validSlugs = ['how-to-buy-an-engagement-ring', 'engagement-ring-trends-2027', 'new-published-guide', 'guide-42', 'a']
 
-describe('fourteen-guide indexing policy', () => {
-  it('has exactly the explicitly authorized slugs in every build allowlist', () => {
-    expect([...APPROVED_ARTICLE_SLUGS]).toEqual(expected)
-    expect(approvedSlugs).toEqual(expected)
-    expect(APPROVED_ARTICLE_PATHS).toEqual(expected.map((slug) => `/guides/${slug}`))
-    expect(routes.filter((route) => route.headers?.['X-Robots-Tag'] === 'index, follow').map((route) => route.src))
-      .toEqual(expected.map((slug) => `/guides/${slug}$`))
-  })
-  it.each(expected)('allows only the exact canonical %s with an explicit CMS flag', (slug) => {
-    const doc = documentFor(slug)
-    const canonical = `https://ringsociety.com/guides/${slug}`
-    expect(isArticleIndexable(doc)).toBe(true)
-    expect(articleMetadata(doc)).toMatchObject({ title: doc.title, description: doc.subtitle, image: doc.hero, canonical, noIndex: false })
-    expect(articleStructuredData(doc)).toMatchObject({ headline: doc.title, description: doc.subtitle, image: doc.hero, mainEntityOfPage: canonical })
-    expect(isArticleIndexable({ ...doc, noIndex: true })).toBe(false)
-    expect(isArticleIndexable({ ...doc, noIndex: undefined })).toBe(false)
-    expect(isArticleIndexable({ ...doc, canonicalPath: '/guides/some-other-guide' })).toBe(false)
-    expect(isArticleIndexable({ ...doc, canonicalPath: 'https://ringsociety.com/guides/' + slug })).toBe(false)
-    expect(isArticleIndexable({ ...doc, canonicalPath: undefined })).toBe(true)
-    for (const host of ['ringsociety-web.vercel.app', 'www.ringsociety.com', 'ringsocietyXcom', 'notringsociety.com']) {
-      expect(isArticleIndexable(doc, host)).toBe(false)
-      expect(articleMetadata(doc, host).noIndex).toBe(true)
-    }
-  })
-  it.each([...held, 'another-guide', '4cs-of-diamonds-extra', '4cs-of-diamond', 'engagement-ring-budgets-extra', 'engagement-ring-budget', 'ideal-diamond-cut-extra', 'engagement-ring-trends-2027-extra'])('protects unapproved %s even if CMS noIndex is false', (slug) => {
-    const path = `/guides/${slug}`
-    const doc = documentFor(slug)
-    expect(isArticleIndexable(doc)).toBe(false)
-    expect(articleMetadata(doc).noIndex).toBe(true)
-    expect(APPROVED_ARTICLE_SLUGS).not.toContain(slug)
-    expect(approvedSlugs).not.toContain(slug)
-    expect(APPROVED_ARTICLE_PATHS).not.toContain(path)
-    expect(routes.some((route) => route.dest === `/approved-articles/${slug}.html`)).toBe(false)
-    for (const host of ['ringsociety.com', 'www.ringsociety.com', 'preview.vercel.app']) {
-      for (const candidate of [path, `${path}/`, `${path}/index`, `${path}/index.html`]) {
-        expect(routes.some((route) => route.headers?.['X-Robots-Tag'] === 'index, follow' && match(route, candidate, host))).toBe(false)
-        expect(routes.some((route) => route.status === 308 && match(route, candidate, host))).toBe(false)
-        expect(match(routes.find((route) => route.src === '/guides/(.*)'), candidate, host)).toBe(true)
+describe('production-wide published guide indexing', () => {
+  it.each(validSlugs)('indexes canonical published guide %s regardless of an old CMS noIndex value', (slug) => {
+    for (const flag of [true, false, undefined]) {
+      const doc = docFor(slug, flag)
+      const canonical = `https://ringsociety.com/guides/${slug}`
+      expect(isArticleIndexable(doc)).toBe(true)
+      expect(articleMetadata(doc)).toMatchObject({ title: doc.title, description: doc.subtitle, image: doc.hero, canonical, noIndex: false })
+      expect(articleStructuredData(doc)).toMatchObject({ headline: doc.title, description: doc.subtitle, image: doc.hero, mainEntityOfPage: canonical })
+      expect(isArticleIndexable({ ...doc, canonicalPath: undefined })).toBe(true)
+      for (const host of ['preview.vercel.app', 'www.ringsociety.com', 'ringsocietyXcom', 'notringsociety.com']) {
+        expect(isArticleIndexable(doc, host)).toBe(false)
+        expect(articleMetadata(doc, host).noIndex).toBe(true)
       }
     }
   })
-  it.each(expected)('routes %s ahead of blanket and social locks, and redirects its aliases', (slug) => {
+
+  it.each(['', '-start', 'end-', 'two--hyphens', 'Uppercase', '../admin', 'hello/world', 'a b', ...LEGACY_TRENDS_SLUGS])
+    ('does not index malformed or legacy slug %s', (slug) => {
+      expect(isArticleIndexable(docFor(slug, false))).toBe(false)
+    })
+
+  it('rejects canonical overrides that do not match the exact guide path', () => {
+    const doc = docFor('new-published-guide', false)
+    for (const canonicalPath of ['', '/guides/another-guide', '/guides/new-published-guide/', 'https://ringsociety.com/guides/new-published-guide', '//evil.test/path']) {
+      expect(isArticleIndexable({ ...doc, canonicalPath })).toBe(false)
+      expect(articleMetadata({ ...doc, canonicalPath }).noIndex).toBe(true)
+    }
+  })
+
+  it.each(validSlugs)('routes canonical %s to the published renderer and redirects aliases', (slug) => {
     const path = `/guides/${slug}`
-    const routeIndex = routes.findIndex((route) => route.src === `${path}$`)
-    const lockIndex = routes.findIndex((route) => route.src === '/guides/(.*)')
-    const socialIndex = routes.findIndex((route) => route.dest === '/api/guide-share?slug=$1')
-    const route = routes[routeIndex]
+    const routeIndex = routes.findIndex((route) => route.dest === '/api/render-guide')
     expect(routeIndex).toBeGreaterThanOrEqual(0)
-    expect(routeIndex).toBeLessThan(lockIndex)
-    expect(routeIndex).toBeLessThan(socialIndex)
-    expect(route.headers['X-Robots-Tag']).toBe('index, follow')
-    expect(route.continue).not.toBe(true)
-    // The canonical route rewrites to an existing generated file with the default 200 status.
+    const route = routes[routeIndex]
     expect(route.status).toBeUndefined()
-    expect(route.dest).toBe(`/approved-articles/${slug}.html`)
-    expect(match(route, path, 'ringsociety.com')).toBe(true)
-    for (const host of ['www.ringsociety.com', 'ringsociety-web.vercel.app', 'ringsocietyXcom', 'notringsociety.com']) {
-      expect(match(route, path, host)).toBe(false)
-      expect(match(routes[lockIndex], path, host)).toBe(true)
-    }
+    expect(route.headers?.['X-Robots-Tag']).toBeUndefined()
+    expect(matchRoutesBeforeFilesystem(path, 'ringsociety.com')).toBe(route)
+    expect(matches(route, path, 'preview.vercel.app')).toBe(true)
+    expect(matches(route, `${path}/nested`, 'ringsociety.com')).toBe(false)
     for (const alias of [`${path}/`, `${path}/index`, `${path}/index/`, `${path}/index.html`, `${path}/index.html/`]) {
-      const redirect = routes.find((candidate) => candidate.status === 308 && match(candidate, alias, 'ringsociety.com'))
-      expect(redirect?.headers).toEqual({ Location: `https://ringsociety.com${path}`, 'X-Robots-Tag': 'noindex, follow' })
+      const redirect = matchRoutesBeforeFilesystem(alias, 'ringsociety.com')
+      expect(redirect?.status).toBe(308)
+      expect(redirect?.headers?.Location).toBe('https://ringsociety.com/guides/$1')
     }
-    expect(match(route, `${path}-extra`, 'ringsociety.com')).toBe(false)
+    const artifact = matchRoutesBeforeFilesystem(`/approved-articles/${slug}.html`, 'ringsociety.com')
+    expect(artifact?.status).toBe(308)
+    expect(artifact?.headers?.Location).toBe('https://ringsociety.com/guides/$1')
   })
-  it('retains blanket guide, artifact, API, home, legal and host robots protections', () => {
-    const guideLock = routes.find((route) => route.src === '/guides/(.*)')
-    expect(guideLock.headers['X-Robots-Tag']).toBe('noindex, follow')
-    const alias = routes.find((route) => route.src === '/approved-articles/(.*)')
-    expect(alias.headers['X-Robots-Tag']).toBe('noindex, follow')
-    expect(routes.find((route) => route.src === '/diamond-card-terms-and-eligibility').headers['X-Robots-Tag']).toBe('noindex, follow')
-    expect(routes.find((route) => route.src?.startsWith('/text-us')).headers['X-Robots-Tag']).toBe('noindex, nofollow')
-    const robots = routes.find((route) => route.dest === '/robots-production.txt')
-    expect(match(robots, '/robots.txt', 'ringsociety.com')).toBe(true)
-    expect(match(robots, '/robots.txt', 'ringsocietyXcom')).toBe(false)
-    expect(match(robots, '/robots.txt', 'preview.vercel.app')).toBe(false)
-    expect(JSON.parse(read('.figma/make/site.json')).robots.index).toBe(false)
-    expect(read('vite.config.ts')).toContain('APPROVED_ARTICLE_PATHS.map')
-    expect(read('vite.config.ts')).toContain('Disallow: /\\n')
-    expect(read('vite.config.ts')).toContain('Allow: /assets/\\n')
-    expect(read('docs/article-indexing-rollout.md')).toContain('Do not submit an XML sitemap at this stage.')
-    expect(read('api/guide-share.mjs')).toContain("res.setHeader('X-Robots-Tag', 'noindex, follow')")
-    expect(read('api/guide-share.mjs')).toContain('shareDocument({ ...meta, noIndex: true })')
+
+  it('keeps noncanonical hosts noindex before any page or redirect route', () => {
+    const guard = routes[0]
+    expect(guard.continue).toBe(true)
+    expect(guard.headers['X-Robots-Tag']).toBe('noindex, nofollow')
+    for (const path of ['/', '/guides/new-published-guide', '/guides/new-published-guide/', '/privacy-policy', '/sitemap.xml']) {
+      expect(matches(guard, path, 'ringsociety.com')).toBe(false)
+      for (const host of ['preview.vercel.app', 'www.ringsociety.com', 'ringsocietyXcom', 'notringsociety.com']) {
+        expect(matches(guard, path, host)).toBe(true)
+      }
+    }
+    const productionRobots = routes.find((route) => route.dest === '/robots-production.txt')
+    expect(matches(productionRobots, '/robots.txt', 'ringsociety.com')).toBe(true)
+    for (const host of ['preview.vercel.app', 'www.ringsociety.com', 'ringsocietyXcom']) expect(matches(productionRobots, '/robots.txt', host)).toBe(false)
   })
-  it('emits a blocked default robots file and only the fourteen exact production guide allowances', async () => {
+
+  it('emits crawlable robots files so crawlers can see preview noindex headers', async () => {
     const config = await resolveConfig({ root, configFile: resolve(root, 'vite.config.ts') }, 'build', 'production')
     const hook = config.plugins.find((plugin) => plugin.name === 'figma-site-configuration')?.generateBundle
     const generate = typeof hook === 'function' ? hook : hook?.handler
     expect(generate).toBeTypeOf('function')
     const emitted = new Map<string, string>()
     await generate!.call({ emitFile: (asset: { fileName: string, source: string }) => emitted.set(asset.fileName, asset.source) } as any, {} as any, {} as any, false)
-    expect(emitted.get('robots.txt')).toBe('User-agent: *\nDisallow: /\n')
-    expect(emitted.get('robots-production.txt')).toBe('User-agent: *\nDisallow: /\n'
-      + expected.map((slug) => `Allow: /guides/${slug}$\n`).join('') + 'Allow: /assets/\n')
-    for (const slug of [...held, 'engagement-ring-trends-2026']) expect(emitted.get('robots-production.txt')).not.toContain(`/guides/${slug}`)
+    expect(emitted.get('robots.txt')).toBe('User-agent: *\nAllow: /\n')
+    expect(emitted.get('robots-production.txt')).toBe('User-agent: *\nAllow: /\nSitemap: https://ringsociety.com/sitemap.xml\n')
+    expect(JSON.parse(read('.figma/make/site.json')).robots.index).toBe(true)
+    expect(routes.find((route) => matches(route, '/sitemap.xml', 'ringsociety.com'))?.dest).toBe('/api/sitemap')
   })
-  it('keeps CMS defaults fail-closed and restores the site baseline on SPA navigation', () => {
-    expect(SITE_ROBOTS_BASELINE).toBe('noindex, nofollow')
-    expect(read('studio/schemas/documents.ts')).toContain('initialValue: { noIndex: true }')
-    expect(read('src/sanity/mappers.ts')).toContain('noIndex: post.seo?.noIndex !== false')
+
+  it('uses an indexable SPA baseline while leaving article metadata host-aware', () => {
+    expect(SITE_ROBOTS_BASELINE).toBe('index, follow')
     expect(read('src/pages/Article.tsx')).toContain("metadata.noIndex ? 'noindex, follow' : 'index, follow'")
-    expect(read('src/pages/Article.tsx')).toContain("upsert('meta[name=\"robots\"]', 'name', SITE_ROBOTS_BASELINE)")
-    expect(read('src/app/Root.tsx')).toContain("upsert('meta[name=\"robots\"]', 'name', SITE_ROBOTS_BASELINE)")
     expect(read('src/main.tsx')).toContain('bootstrapApprovedArticleSnapshot()')
   })
 })
+
+function matchRoutesBeforeFilesystem(path: string, host: string) {
+  return routes.find((route) => !route.handle && !route.continue && matches(route, path, host))
+}

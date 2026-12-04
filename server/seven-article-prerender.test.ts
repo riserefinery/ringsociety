@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ArticleDoc } from '../src/lib/content'
-import { APPROVED_ARTICLE_SLUGS } from '../src/lib/articleSeo'
+import { APPROVED_ARTICLE_SLUGS, articleMetadata, isArticleIndexable } from '../src/lib/articleSeo'
 import { composeApprovedArticleHtml } from '../scripts/prerender-approved-article.mjs'
 
 const state = vi.hoisted(() => ({
@@ -12,16 +12,18 @@ vi.mock('../src/sanity/image', () => ({
 }))
 vi.mock('../src/sanity/queries', () => ({
   seedCmsArticle: (doc: any) => { state.seed(doc); state.cache.set(doc.slug, doc) },
+  unseedCmsArticle: (slug: string) => { state.cache.delete(slug) },
   getCachedCmsArticle: (slug: string) => state.cache.get(slug) ?? null,
   getCmsArticle: async (slug: string) => state.cache.get(slug) ?? null,
   prefetchCmsArticle: vi.fn(),
   getCmsSiteSettings: vi.fn(),
+  getCachedCmsSiteSettings: vi.fn(() => null),
 }))
-import { renderApprovedArticle } from '../src/entry-article-prerender'
+import { listIndexablePublishedArticleSlugs, listPublishedArticleSlugs, renderApprovedArticle } from '../src/entry-article-prerender'
 import { bootstrapApprovedArticleSnapshot } from '../src/lib/approvedArticleSnapshot'
 
 const shell = '<html><head><title>Site</title><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div></body></html>'
-const held = ['unapproved-guide', 'engagement-ring-trends-2026']
+const publishedSlugs = [...APPROVED_ARTICLE_SLUGS, 'new-published-guide']
 function cmsPost(slug: string) {
   return {
     _id: `post-${slug}`, slug, title: `Published title ${slug}`, excerpt: `Published excerpt ${slug}`,
@@ -48,7 +50,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('published CMS to real article prerender', () => {
-  it.each(APPROVED_ARTICLE_SLUGS)('renders the matched published content and exact metadata for %s', async (slug) => {
+  it.each(publishedSlugs)('renders the matched published content and exact metadata for %s', async (slug) => {
     state.posts = [cmsPost(slug)]
     const result = await renderApprovedArticle(slug)
     expect(state.fetch).toHaveBeenCalledWith(expect.stringContaining('slug.current == $slug'), { slug })
@@ -64,26 +66,25 @@ describe('published CMS to real article prerender', () => {
     expect(JSON.parse(html.match(/id="ring-society-approved-article" type="application\/json">(.*?)<\/script>/)![1])).toEqual(result.doc)
     expect(JSON.parse(html.match(/id="ring-society-article-schema" type="application\/ld\+json">(.*?)<\/script>/)![1]).mainEntityOfPage).toBe(`https://ringsociety.com/guides/${slug}`)
   })
-  it('refuses the 4Cs record until its published CMS flag is explicitly indexable', async () => {
-    const post = cmsPost('4cs-of-diamonds')
-    state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
-    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: 4cs-of-diamonds/)
-    expect(state.seed).not.toHaveBeenCalled()
+  it.each(['4cs-of-diamonds', 'engagement-ring-budgets', 'new-published-guide'])('indexes published %s despite legacy CMS flags', async (slug) => {
+    const post = cmsPost(slug)
+    for (const noIndex of [true, false, undefined]) {
+      state.posts = [{ ...post, seo: { ...post.seo, noIndex } }]
+      const result = await renderApprovedArticle(slug)
+      expect(result.meta.noIndex).toBe(false)
+      expect(result.meta.canonical).toBe(`https://ringsociety.com/guides/${slug}`)
+      expect(composeApprovedArticleHtml(shell, result, slug)).toContain('<meta name="robots" content="index, follow" />')
+      expect(state.cache.has(slug)).toBe(false)
+    }
   })
-  it('refuses the budget record until its published CMS flag is explicitly indexable', async () => {
-    const post = cmsPost('engagement-ring-budgets')
-    state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
-    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval is required: engagement-ring-budgets/)
-    expect(state.seed).not.toHaveBeenCalled()
-  })
-  it('uses the retained trends ID only after the published 2027 slug, canonical and indexing flag match', async () => {
+  it('uses the retained trends ID only when the published 2027 slug and canonical match', async () => {
     const post = { ...cmsPost('engagement-ring-trends-2027'), _id: 'post-most-popular-trending-ring-styles-2026' }
     state.posts = [{ ...post, slug: 'engagement-ring-trends-2026' }]
     await expect(renderApprovedArticle('engagement-ring-trends-2027')).rejects.toThrow(/slug mismatch/)
     state.posts = [{ ...post, seo: { ...post.seo, canonicalPath: '/guides/engagement-ring-trends-2026' } }]
     await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/canonical path mismatch/)
     state.posts = [{ ...post, seo: { ...post.seo, noIndex: true } }]
-    await expect(renderApprovedArticle(post.slug)).rejects.toThrow(/explicit indexing approval/)
+    expect((await renderApprovedArticle(post.slug)).meta.noIndex).toBe(false)
     state.posts = [post]
     expect((await renderApprovedArticle(post.slug)).meta.canonical).toBe('https://ringsociety.com/guides/engagement-ring-trends-2027')
   })
@@ -128,13 +129,11 @@ describe('published CMS to real article prerender', () => {
     expect(html).toContain('scope="row"')
     expect(html).toContain('action="/api/lead-capture"')
   })
-  it.each(APPROVED_ARTICLE_SLUGS)('refuses missing, mismatched, unapproved, empty, and malformed CMS data for %s', async (slug) => {
+  it.each(publishedSlugs)('refuses missing, mismatched, unpublished, empty, and malformed CMS data for %s', async (slug) => {
     const post = cmsPost(slug)
     const variants = [
       [], [post, post], [{ ...post, slug: 'another-guide' }], [{ ...post, _id: 'drafts.example' }],
       [{ ...post, _id: 'versions.release.example' }],
-      [{ ...post, seo: { ...post.seo, noIndex: true } }],
-      [{ ...post, seo: { ...post.seo, noIndex: undefined } }],
       [{ ...post, seo: { ...post.seo, canonicalPath: '/guides/another-guide' } }],
       [{ ...post, seo: { ...post.seo, canonicalPath: 'https://ringsociety.com/guides/' + slug } }],
       [{ ...post, seo: { ...post.seo, canonicalPath: '' } }],
@@ -146,8 +145,8 @@ describe('published CMS to real article prerender', () => {
     ]
     for (const variant of variants) { state.posts = variant; await expect(renderApprovedArticle(slug)).rejects.toThrow() }
   })
-  it.each([...held, 'another-guide'])('refuses unapproved %s before any CMS request', async (slug) => {
-    await expect(renderApprovedArticle(slug)).rejects.toThrow(/unapproved slug/)
+  it.each(['../other', 'Uppercase', 'two--hyphens'])('refuses unsafe slug %s before any CMS request', async (slug) => {
+    await expect(renderApprovedArticle(slug)).rejects.toThrow(/invalid slug/)
     expect(state.fetch).not.toHaveBeenCalled()
   })
   it('allows an absent CMS canonical override but never normalizes a supplied wrong value', async () => {
@@ -156,37 +155,156 @@ describe('published CMS to real article prerender', () => {
     state.posts = [{ ...post, seo: { ...post.seo, canonicalPath: undefined } }]
     expect((await renderApprovedArticle(slug)).meta.canonical).toBe(`https://ringsociety.com/guides/${slug}`)
   })
+
+  it('enumerates valid published guides without an allowlist, excluding duplicate and unsafe records', async () => {
+    const duplicate = cmsPost('duplicate-guide')
+    state.posts = [cmsPost('new-published-guide'), cmsPost('previously-approved-guide'), duplicate, duplicate,
+      cmsPost('../bad'), cmsPost('engagement-ring-trends-2026'), cmsPost('go-big-or-shop-small')]
+    expect(await listPublishedArticleSlugs()).toEqual(['new-published-guide', 'previously-approved-guide'])
+  })
+
+  it('includes only unique, valid, substantive published records in the sitemap inventory', async () => {
+    const fresh = cmsPost('new-published-guide')
+    const flagged = cmsPost('old-flagged-guide')
+    const duplicate = cmsPost('duplicate-guide')
+    state.posts = [fresh, { ...flagged, seo: { ...flagged.seo, noIndex: true } }, duplicate, duplicate,
+      { ...cmsPost('draft-guide'), _id: 'drafts.secret' },
+      { ...cmsPost('version-guide'), _id: 'versions.release.secret' },
+      { ...cmsPost('empty-guide'), body: [] },
+      { ...cmsPost('bad-canonical'), seo: { canonicalPath: '/guides/other' } },
+      cmsPost('engagement-ring-trends-2026'), cmsPost('bad--slug')]
+    expect(await listIndexablePublishedArticleSlugs()).toEqual(['new-published-guide', 'old-flagged-guide'])
+  })
 })
 
 describe('first browser render snapshot', () => {
-  it.each(held)('does not seed a held %s snapshot, even when its CMS flag is false', (slug) => {
-    browser(`/guides/${slug}`, 'ringsociety.com', snapshot(slug))
+  it.each(['ringsociety.com', 'preview.vercel.app', 'www.ringsociety.com'])('does not seed a legacy redirect snapshot on %s', (host) => {
+    browser('/guides/engagement-ring-trends-2026', host, snapshot('engagement-ring-trends-2026'))
     bootstrapApprovedArticleSnapshot()
     expect(state.seed).not.toHaveBeenCalled()
   })
-  it.each(APPROVED_ARTICLE_SLUGS)('seeds only the matching canonical route snapshot for %s', (slug) => {
+  it.each(publishedSlugs)('seeds matching published route snapshots on production and preview hosts for %s', (slug) => {
     const doc = snapshot(slug)
-    browser(`/guides/${slug}`, 'ringsociety.com', doc)
-    bootstrapApprovedArticleSnapshot()
-    expect(state.seed).toHaveBeenCalledTimes(1)
-    expect(state.seed).toHaveBeenCalledWith(doc)
-    expect(state.cache.get(slug)).toEqual(doc)
+    for (const host of ['ringsociety.com', 'preview.vercel.app', 'branch-team.vercel.app', 'www.ringsociety.com', 'localhost']) {
+      state.seed.mockClear(); state.cache.clear()
+      browser(`/guides/${slug}`, host, doc)
+      bootstrapApprovedArticleSnapshot()
+      expect(state.seed).toHaveBeenCalledTimes(1)
+      expect(state.seed).toHaveBeenCalledWith(doc)
+      expect(state.cache.get(slug)).toEqual(doc)
+      expect(isArticleIndexable(doc, host)).toBe(host === 'ringsociety.com')
+      expect(articleMetadata(doc, host)).toMatchObject({
+        canonical: `https://ringsociety.com/guides/${slug}`, noIndex: host !== 'ringsociety.com',
+      })
+    }
   })
-  it.each(APPROVED_ARTICLE_SLUGS)('does not seed a preview, alias, mismatched route, or invalid snapshot for %s', (slug) => {
+  it.each(publishedSlugs)('does not seed an alias, mismatched route, or invalid snapshot for %s', (slug) => {
     const doc = snapshot(slug)
     const other = APPROVED_ARTICLE_SLUGS.find((s) => s !== slug)!
-    for (const [path, host, value] of [
-      [`/guides/${slug}`, 'preview.vercel.app', doc], [`/guides/${slug}`, 'www.ringsociety.com', doc],
-      [`/guides/${slug}/`, 'ringsociety.com', doc], [`/approved-articles/${slug}.html`, 'ringsociety.com', doc],
-      [`/guides/${other}`, 'ringsociety.com', doc], [`/guides/unapproved`, 'ringsociety.com', doc],
-      [`/guides/${slug}`, 'ringsociety.com', { ...doc, noIndex: true }],
-      [`/guides/${slug}`, 'ringsociety.com', { ...doc, canonicalPath: `/guides/${other}` }],
-      [`/guides/${slug}`, 'ringsociety.com', { ...doc, body: [] }],
-      [`/guides/${slug}`, 'ringsociety.com', { ...doc, subtitle: ' ' }],
-      [`/guides/${slug}`, 'ringsociety.com', '{bad json'],
-    ] as [string, string, unknown][]) {
-      browser(path, host, value); bootstrapApprovedArticleSnapshot()
-      expect(state.seed).not.toHaveBeenCalled()
+    for (const host of ['ringsociety.com', 'preview.vercel.app']) {
+      for (const [path, value] of [
+        [`/guides/${slug}/`, doc], [`/guides/${slug}/index.html`, doc], [`/approved-articles/${slug}.html`, doc],
+        [`/guides/${other}`, doc], ['/guides/unapproved', doc],
+        [`/guides/${slug}`, { ...doc, canonicalPath: `/guides/${other}` }],
+        [`/guides/${slug}`, { ...doc, canonicalPath: `/guides/${slug}/` }],
+        [`/guides/${slug}`, { ...doc, canonicalPath: `https://ringsociety.com/guides/${slug}` }],
+        [`/guides/${slug}`, { ...doc, canonicalPath: '' }],
+        [`/guides/${slug}`, { ...doc, body: [] }],
+        [`/guides/${slug}`, { ...doc, subtitle: ' ' }],
+        [`/guides/${slug}`, '{bad json'],
+      ] as [string, unknown][]) {
+        browser(path, host, value); bootstrapApprovedArticleSnapshot()
+        expect(state.seed).not.toHaveBeenCalled()
+        expect(state.cache.size).toBe(0)
+      }
     }
+  })
+  it.each(['ringsociety.com', 'preview.vercel.app'])('refuses malformed data without poisoning the cache on %s', (host) => {
+    const slug = 'new-published-guide'
+    const doc = snapshot(slug)
+    const invalid: unknown[] = [
+      null, false, 42, [], {},
+      { ...doc, slug: ['new-published-guide'] },
+      { ...doc, title: null }, { ...doc, hero: {} }, { ...doc, category: {} },
+      { ...doc, categories: [null] }, { ...doc, keywordTags: 'diamonds' },
+      { ...doc, intro: [null] }, { ...doc, intro: [{ type: 'p', text: 42 }] },
+      { ...doc, body: [{ type: 'h2', text: 'Heading', toc: 'heading' }] },
+      { ...doc, body: [{ type: 'p', text: 'Valid' }, null] },
+      { ...doc, body: [{ type: 'p', text: 'Valid', inline: [null] }] },
+      { ...doc, body: [{ type: 'p', text: 'Valid' }, { type: 'h2', text: 'Missing toc' }] },
+      { ...doc, body: [{ type: 'list', ordered: false, items: [{ text: 'Valid' }, null] }] },
+      { ...doc, body: [{ type: 'p', text: 'Valid' }, { type: 'table', rows: [{ cells: [{ isHeader: true, paragraphs: null }] }] }] },
+      { ...doc, sources: [null] }, { ...doc, articleRelatedGuides: [{}] },
+      { ...doc, related: [{}] }, { ...doc, popularRelated: 'bad' },
+      { ...doc, cta: {} }, { ...doc, heroImage: { focalPoint: {} } },
+      { ...doc, shareTitle: ' ' }, { ...doc, shareDescription: '' }, { ...doc, shareImage: '  ' },
+    ]
+    for (const value of invalid) {
+      browser(`/guides/${slug}`, host, value); bootstrapApprovedArticleSnapshot()
+      expect(state.seed).not.toHaveBeenCalled()
+      expect(state.cache.size).toBe(0)
+    }
+    vi.stubGlobal('document', { getElementById: () => null })
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).not.toHaveBeenCalled()
+  })
+  it.each([undefined, null])('accepts an absent or null canonical override on a preview host (%s)', (canonicalPath) => {
+    const doc = { ...snapshot('new-published-guide'), canonicalPath }
+    browser('/guides/new-published-guide', 'preview.vercel.app', doc)
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).toHaveBeenCalledOnce()
+  })
+  it.each(['/guides/New-guide', '/guides/two--hyphens', '/guides/new%2Dguide', '/guides/../admin', '/guides/new-guide/'])
+    ('rejects malformed or noncanonical request pathname %s before looking up a snapshot', (path) => {
+      const lookup = vi.fn()
+      vi.stubGlobal('window', { location: { pathname: path, hostname: 'preview.vercel.app' } })
+      vi.stubGlobal('document', { getElementById: lookup })
+      bootstrapApprovedArticleSnapshot()
+      expect(lookup).not.toHaveBeenCalled()
+      expect(state.seed).not.toHaveBeenCalled()
+    })
+  it('accepts valid rich blocks and nullable optional CMS image fields', () => {
+    const slug = 'new-published-guide'
+    const doc = { ...snapshot(slug),
+      heroImage: { mainImage: { asset: { _ref: 'hero' } }, mobileImage: null, focalPoint: null },
+      intro: [{ type: 'p', text: 'Intro', inline: [{ text: 'Intro', strong: true, href: '/guides/other' }] }],
+      body: [
+        { type: 'h2', text: 'Heading', toc: 'Heading' }, { type: 'h3', text: 'Subheading' },
+        { type: 'h4', text: 'Smaller heading' }, { type: 'blockquote', text: 'Quote' },
+        { type: 'p', text: 'Paragraph', muted: true }, { type: 'note', label: 'Note', text: 'Advice' },
+        { type: 'list', ordered: true, items: [{ text: 'Item', inline: [{ text: 'Item', code: true }] }] },
+        { type: 'deflist', items: [{ term: 'Term', def: 'Definition' }] },
+        { type: 'image', src: 'https://cdn.example/image.jpg', alt: '', mobileSrc: null, caption: null, note: null },
+        { type: 'table', rows: [{ cells: [{ isHeader: true, colSpan: 2, rowSpan: 1, paragraphs: [{ text: 'Cell', inline: [{ text: 'Cell' }] }] }] }] },
+      ],
+    }
+    browser(`/guides/${slug}`, 'preview.vercel.app', doc)
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).toHaveBeenCalledExactlyOnceWith(doc)
+  })
+  it('seeds the exact published SSR snapshot on a preview host, including rich content', async () => {
+    const post = cmsPost('new-published-guide')
+    state.posts = [{ ...post, body: [
+      ...post.body,
+      { _type: 'block', listItem: 'bullet', children: [{ text: 'A list item' }] },
+      { _type: 'image', asset: { _ref: 'body-image' }, alt: 'Body image' },
+      { _type: 'articleTable', rows: [{ cells: [{ isHeader: true, content: [{ _type: 'block', children: [{ text: 'Table text' }] }] }] }] },
+    ] }]
+    const result = await renderApprovedArticle(post.slug)
+    const html = composeApprovedArticleHtml(shell, result, post.slug)
+    const serialized = html.match(/id="ring-society-approved-article" type="application\/json">(.*?)<\/script>/)![1]
+    state.seed.mockClear(); state.cache.clear()
+    browser(`/guides/${post.slug}`, 'preview.vercel.app', serialized)
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).toHaveBeenCalledOnce()
+    expect(state.cache.get(post.slug)).toEqual(result.doc)
+    expect(articleMetadata(result.doc, 'preview.vercel.app').noIndex).toBe(true)
+    expect(articleMetadata(result.doc, 'ringsociety.com').noIndex).toBe(false)
+  })
+  it.each(['ringsociety.com', 'preview.vercel.app'])('seeds an otherwise valid published snapshot despite a stale CMS noindex flag on %s', (host) => {
+    const doc = { ...snapshot('new-published-guide'), noIndex: true }
+    browser('/guides/new-published-guide', host, doc)
+    bootstrapApprovedArticleSnapshot()
+    expect(state.seed).toHaveBeenCalledWith(doc)
   })
 })

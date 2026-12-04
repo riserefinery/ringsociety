@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
 import siteConfiguration from './.figma/make/site.json'
-import { APPROVED_ARTICLE_PATHS } from './src/lib/articleSeo'
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -93,8 +92,9 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
   const headEnd = config.customScripts?.headEnd ?? ''
   const bodyStart = config.customScripts?.bodyStart ?? ''
   const bodyEnd = config.customScripts?.bodyEnd ?? ''
-  const robotsTxt = config.robots?.index === false ? 'User-agent: *\nDisallow: /\n' : ''
-  const productionRobotsTxt = `${robotsTxt}${APPROVED_ARTICLE_PATHS.map((articlePath) => `Allow: ${articlePath}$\n`).join('')}Allow: /assets/\n`
+  // Preview crawlers must be able to see the nonproduction X-Robots-Tag noindex header.
+  const robotsTxt = 'User-agent: *\nAllow: /\n'
+  const productionRobotsTxt = 'User-agent: *\nAllow: /\nSitemap: https://ringsociety.com/sitemap.xml\n'
 
   return {
     name: 'figma-site-configuration',
@@ -107,14 +107,12 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
       })
     },
     generateBundle() {
-      if (!robotsTxt) return
-
       this.emitFile({
         type: 'asset',
         fileName: 'robots.txt',
         source: robotsTxt,
       })
-      // Vercel serves this variant only on ringsociety.com; preview hosts stay blocked.
+      // Vercel serves this sitemap-bearing variant only on ringsociety.com.
       this.emitFile({
         type: 'asset',
         fileName: 'robots-production.txt',

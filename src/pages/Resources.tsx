@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 import { useSearchParams } from 'react-router'
 import { resourcesBg } from '../lib/assets'
 import { FILTERS, allArticles, articlePathForTitle, mergePublishedArticleCards, type FilterKey } from '../lib/content'
 import { PageHeader, GuideCard, Newsletter, Stagger, RevealItem } from '../components'
-import { getCmsArticleCards, getCmsPage } from '../sanity/queries'
+import { getCachedCmsArticleCards, getCachedCmsPage, getCmsArticleCards, getCmsPage } from '../sanity/queries'
 import { resolvePageHero } from '../sanity/pageHero'
 import type { CmsPageDocument } from '../sanity/types'
 
@@ -35,12 +36,16 @@ function FilterChips({ selected, onSelect }: { selected: Selected; onSelect: (ke
 const VALID_KEYS = new Set(FILTERS.map((f) => f.key))
 
 export default function Resources() {
+  const snapshot = useCorePageSnapshot()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramFilter = searchParams.get('filter')
   const initial: Selected = paramFilter && VALID_KEYS.has(paramFilter as Selected) ? (paramFilter as Selected) : 'all'
   const [selected, setSelected] = useState<Selected>(initial)
-  const [articles, setArticles] = useState(allArticles)
-  const [pageSettings, setPageSettings] = useState<CmsPageDocument | null>(null)
+  const [articles, setArticles] = useState(() => {
+    const cards = snapshot ? snapshot.cards : getCachedCmsArticleCards()
+    return cards ? mergePublishedArticleCards(cards) : allArticles
+  })
+  const [pageSettings, setPageSettings] = useState<CmsPageDocument | null>(() => snapshot ? snapshot.pages.blogLanding ?? null : getCachedCmsPage('blogLanding'))
 
   // keep the filter in sync when arriving via a pre-filtered link
   useEffect(() => {

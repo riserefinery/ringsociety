@@ -2,48 +2,9 @@ import { Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Header, Footer, MatchingFunnelModal } from '../components'
 import { SITE_ROBOTS_BASELINE } from '../lib/articleSeo'
+import { corePageMetadata } from '../lib/corePageSeo'
 
-const canonicalHost = 'https://ringsociety.com'
 const HELLO_BAR_SESSION_KEY = 'ring-society:hello-bar-seen'
-
-const routeMeta: Record<string, { title: string; description: string }> = {
-  '/': {
-    title: 'Ring Society — Your Trusted Guide to the Perfect Engagement Ring',
-    description: 'Expert, unbiased guides on diamonds, ring settings, budgets, and choosing the right jeweler before you buy an engagement ring.',
-  },
-  '/top-guides': {
-    title: 'Top Engagement Ring Guides | Ring Society',
-    description: 'Start with Ring Society’s most-loved expert guides for choosing an engagement ring with clarity and confidence.',
-  },
-  '/all-resources': {
-    title: 'Engagement Ring Resources | Ring Society',
-    description: 'Explore unbiased Ring Society resources on diamonds, ring settings, engagement ring budgets, and choosing a jeweler.',
-  },
-  '/our-mission': {
-    title: 'Our Mission | Ring Society',
-    description: 'Learn how Ring Society helps couples make clear, confident engagement ring decisions with unbiased education.',
-  },
-  '/contact': {
-    title: 'Contact Ring Society',
-    description: 'Contact Ring Society with questions about our engagement ring education and resources.',
-  },
-  '/privacy-policy': {
-    title: 'Privacy Policy | Ring Society',
-    description: 'Read the Ring Society Privacy Policy, including information practices, privacy choices, and consumer rights.',
-  },
-  '/terms-and-conditions': {
-    title: 'Terms & Conditions | Ring Society',
-    description: 'Read the terms governing access to Ring Society websites, quizzes, educational content, and matching services.',
-  },
-  '/accessibility': {
-    title: 'Accessibility Statement | Ring Society',
-    description: 'Learn about Ring Society’s accessibility commitment and how to request accessibility assistance.',
-  },
-  '/privacy-choices': {
-    title: 'Your Privacy Choices | Ring Society',
-    description: 'Learn how to exercise applicable privacy choices with Ring Society, including sale, sharing, and targeted-advertising opt-outs.',
-  },
-}
 
 function RouteMeta() {
   const location = useLocation()
@@ -53,9 +14,9 @@ function RouteMeta() {
     // Guide routes own their metadata in Article so their per-guide CMS share
     // title, description, image, and permalink cannot be overwritten here.
     if (path.startsWith('/guides/')) return
-    const fallback = routeMeta['/']
-    const meta = routeMeta[path] ?? fallback
-    const canonical = `${canonicalHost}${path}`
+    const pageMeta = corePageMetadata(path)
+    const meta = pageMeta ?? corePageMetadata('/')!
+    const canonical = pageMeta?.canonical ?? `https://ringsociety.com${path}`
 
     document.title = meta.title
     const upsert = (selector: string, attribute: 'name' | 'property', value: string) => {
@@ -69,12 +30,19 @@ function RouteMeta() {
     }
 
     upsert('meta[name="description"]', 'name', meta.description)
-    upsert('meta[name="robots"]', 'name', SITE_ROBOTS_BASELINE)
+    upsert('meta[name="robots"]', 'name', pageMeta ? 'index, follow' : SITE_ROBOTS_BASELINE)
+    upsert('meta[property="og:type"]', 'property', 'website')
+    upsert('meta[property="og:site_name"]', 'property', 'Ring Society')
     upsert('meta[property="og:title"]', 'property', meta.title)
     upsert('meta[property="og:description"]', 'property', meta.description)
     upsert('meta[property="og:url"]', 'property', canonical)
+    upsert('meta[property="og:image"]', 'property', meta.image)
+    upsert('meta[property="og:image:alt"]', 'property', meta.imageAlt)
+    upsert('meta[name="twitter:card"]', 'name', 'summary_large_image')
     upsert('meta[name="twitter:title"]', 'name', meta.title)
     upsert('meta[name="twitter:description"]', 'name', meta.description)
+    upsert('meta[name="twitter:image"]', 'name', meta.image)
+    upsert('meta[name="twitter:image:alt"]', 'name', meta.imageAlt)
 
     let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (!canonicalLink) {

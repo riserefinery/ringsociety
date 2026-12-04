@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 import { motion } from 'motion/react'
 import { IMAGES, heroMobileImg } from '../lib/assets'
 import { articlePathForTitle } from '../lib/content'
 import { Newsletter, Hero, GuideCard, EditorialRow, Reveal, Stagger, RevealItem, serif, type Card } from '../components'
-import { getCmsArticleCards } from '../sanity/queries'
+import { getCachedCmsArticleCards, getCmsArticleCards } from '../sanity/queries'
 
 function startsWithReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -139,6 +140,7 @@ function BlackSection({ cmsCards }: { cmsCards: Card[] }) {
   const bigBox = cmsCardFor({ category: 'Guide', title: 'Go Big or Shop Small? Big-Box vs. Local vs. Online', cta: 'view the guide', image: IMAGES.emerald, alt: 'A gold ring set with an emerald-green stone' }, cmsCards)
   const labGrown = cmsCardFor({ category: 'Guide', title: 'Natural vs. Lab-Grown Diamonds: The Honest, Unbiased Comparison', cta: 'view the guide', image: IMAGES.labGrown, alt: 'Loose diamonds scattered across a surface' }, cmsCards)
   const labGrownTitle = cmsCards.find((card) => card.to === labGrown.to)?.title
+  const bigBoxTitle = cmsCards.find((card) => card.to === bigBox.to)?.title
 
   return (
     <section className="w-full bg-black py-16 md:py-24">
@@ -149,14 +151,14 @@ function BlackSection({ cmsCards }: { cmsCards: Card[] }) {
           alt={bigBox.alt}
           badge={bigBox.badge}
           eyebrow="Guide"
-          title={
+          title={bigBoxTitle || (
             <>
               Go Big or Shop Small?
               <br />
               Big-Box vs. Local vs. Online
             </>
-        }
-        body="Before a single conversation about stones or settings, there's a bigger decision hiding underneath all of it: where you buy the ring. National chains, online-only retailers, and independent local jewelers each operate genuinely differently, and the differences matter more than most buyers expect going in."
+        )}
+        body={bigBox.excerpt?.trim() || "Before a single conversation about stones or settings, there's a bigger decision hiding underneath all of it: where you buy the ring. National chains, online-only retailers, and independent local jewelers each operate genuinely differently, and the differences matter more than most buyers expect going in."}
         to="/guides/go-big-or-shop-small"
         mobileCtaFullWidth
       />
@@ -228,8 +230,9 @@ function MoreGuides({ cmsCards }: { cmsCards: Card[] }) {
 
 /* ---------- page ---------- */
 export default function Home() {
+  const snapshot = useCorePageSnapshot()
   const [heroReady, setHeroReady] = useState(startsWithReducedMotion)
-  const [cmsCards, setCmsCards] = useState<Card[]>([])
+  const [cmsCards, setCmsCards] = useState<Card[]>(() => snapshot ? snapshot.cards : getCachedCmsArticleCards() ?? [])
 
   useEffect(() => {
     if (heroReady) return

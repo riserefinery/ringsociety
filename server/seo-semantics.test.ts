@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { corePageMetadata } from '../src/lib/corePageSeo'
 
 const root = resolve(import.meta.dirname, '..')
 const read = (relativePath: string) => readFileSync(resolve(root, relativePath), 'utf8')
@@ -25,7 +26,8 @@ describe('public SEO, form, and typography system', () => {
 
     expect(shell).not.toContain('SearchAction')
     expect(shell).not.toContain('/search?q=')
-    expect(rootShell).toContain('const canonicalHost = \'https://ringsociety.com\'')
+    expect(rootShell).toContain('corePageMetadata')
+    expect(corePageMetadata('/contact')?.canonical).toBe('https://ringsociety.com/contact')
     expect(article).toContain('ring-society-article-schema')
     expect(read('src/lib/articleSeo.ts')).toContain("'@type': 'Article'")
     expect(article).toContain('JSON.stringify(articleStructuredData(doc))')

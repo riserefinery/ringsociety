@@ -17,7 +17,9 @@ const heroImage: CmsResponsiveImage | undefined = mode === 'missing' ? undefined
   focalPoint,
 })
 const doc: ArticleDoc = {
-  slug, category: 'Guide', title: 'Synthetic fixture', subtitle: 'Fixture excerpt',
+  slug, category: 'Guide',
+  title: params.has('long') ? 'A deliberately long article title for testing how the right hero column fills beside many lines of editorial copy on every desktop size' : 'Synthetic fixture',
+  subtitle: params.has('long') ? 'A longer synthetic introduction that exercises a tall hero. '.repeat(8) : 'Fixture excerpt',
   readTime: '1 minute read', hero: '/__fixture/portrait.svg', heroImage,
   categories: [], keywordTags: [], intro: [], body: [], related: [], popularRelated: [],
 }

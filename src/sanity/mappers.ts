@@ -116,8 +116,8 @@ function toBlocks(blocks: CmsPortableBlock[] | undefined): ArticleBlock[] {
 }
 
 function toFilters(post: CmsPost): FilterKey[] {
-  const categoryKeys: FilterKey[] = (post.categories ?? [])
-    .flatMap((category) => (category.filterKey ? [category.filterKey] : []))
+  const categoryKeys: FilterKey[] = (Array.isArray(post.categories) ? post.categories : [])
+    .flatMap((category) => (category?.filterKey ? [category.filterKey] : []))
 
   return Array.from(new Set<FilterKey>(post.isMostLoved ? ['most-loved', ...categoryKeys] : categoryKeys))
 }
@@ -172,12 +172,12 @@ export function toArticleDoc(post: CmsPost): ArticleDoc | null {
     shareImage,
     shareImageAlt: post.heroImage?.alt ?? post.title,
     canonicalPath,
-    categories: (post.categories ?? []).map((category) => category.title).filter(Boolean) as string[],
+    categories: (Array.isArray(post.categories) ? post.categories : []).map((category) => category?.title).filter(Boolean) as string[],
     keywordTags: post.keywordTags ?? [],
     cta: toCta(post.sidebarCta),
     intro: toBlocks(post.intro),
     body: toBlocks(post.body),
-    noIndex: post.seo?.noIndex !== false,
+    noIndex: false, // All published guides are indexable on the production domain.
     articleRelatedGuides: (post.articleRelatedGuides ?? [])
       .filter((guide) => Boolean(guide.title && guide.url))
       .map((guide) => ({ title: guide.title as string, url: canonicalGuideLink(guide.url as string) })),

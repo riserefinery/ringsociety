@@ -6,28 +6,11 @@ import type { Card } from '../src/components/GuideCard'
 import type { ArticleDoc, Article as ResourceArticle } from '../src/lib/content'
 import type { CmsPost } from '../src/sanity/types'
 
-// Render landing pages after their CMS-card state has resolved, without any network.
+// Supply landing-page CMS cards through the synchronous cache used by lazy initial state.
 const fixtureState = vi.hoisted(() => ({
-  homeCards: null as Card[] | null,
-  resourceCards: null as ResourceArticle[] | null,
+  cards: null as ResourceArticle[] | null,
   articles: {} as Record<string, ArticleDoc>,
 }))
-
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>()
-  return {
-    ...actual,
-    useState: ((initial: unknown) => {
-      if (fixtureState.homeCards !== null && Array.isArray(initial) && initial.length === 0) {
-        return [fixtureState.homeCards, () => {}]
-      }
-      if (fixtureState.resourceCards !== null && Array.isArray(initial) && initial[0] && typeof initial[0] === 'object' && 'filters' in initial[0]) {
-        return [fixtureState.resourceCards, () => {}]
-      }
-      return actual.useState(initial)
-    }) as typeof actual.useState,
-  }
-})
 
 vi.mock('../src/sanity/image', () => ({
   imageUrl: (image: unknown) => image ? '/fixture-cms-image.jpg' : undefined,
@@ -37,6 +20,8 @@ vi.mock('../src/sanity/queries', () => ({
   getCmsArticleCards: async () => [],
   getCmsArticle: async () => null,
   getCmsPage: async () => null,
+  getCachedCmsArticleCards: () => fixtureState.cards,
+  getCachedCmsPage: () => null,
   getCachedCmsArticle: (slug: string | undefined) => slug ? fixtureState.articles[slug] ?? null : null,
   prefetchCmsArticle: () => {},
 }))
@@ -79,14 +64,13 @@ function renderArticle(slug: string) {
 }
 
 afterEach(() => {
-  fixtureState.homeCards = null
-  fixtureState.resourceCards = null
+  fixtureState.cards = null
   fixtureState.articles = {}
 })
 
 describe('CMS article title and subtitle synchronization', () => {
   it('renders each matching CMS title and subtitle on the homepage without deriving links from changed titles', () => {
-    fixtureState.homeCards = toCmsCards(posts)
+    fixtureState.cards = toCmsCards(posts)
     const html = render(createElement(Home))
 
     for (const post of posts) {
@@ -101,7 +85,7 @@ describe('CMS article title and subtitle synchronization', () => {
   })
 
   it('preserves the three editorial fallbacks and intentional line breaks when no CMS record exists', () => {
-    fixtureState.homeCards = []
+    fixtureState.cards = []
     const html = render(createElement(Home))
 
     expect(html).toContain('How to Choose A Jeweler:<br/>Our 10-Point Framework')
@@ -114,7 +98,7 @@ describe('CMS article title and subtitle synchronization', () => {
 
   it('keeps the fallback editorial bodies if matching cards lack excerpts, even with updated titles', () => {
     const missingExcerpts = [undefined, '', '   ']
-    fixtureState.homeCards = toCmsCards(posts.slice(1, 4).map((post, index) => ({ ...post, excerpt: missingExcerpts[index] })))
+    fixtureState.cards = toCmsCards(posts.slice(1, 4).map((post, index) => ({ ...post, excerpt: missingExcerpts[index] })))
     const html = render(createElement(Home))
 
     for (const post of posts.slice(1, 4)) expect(html).toContain(post.title)
@@ -124,7 +108,7 @@ describe('CMS article title and subtitle synchronization', () => {
   })
 
   it('retains the original headings when the matched CMS title is empty', () => {
-    fixtureState.homeCards = toCmsCards(posts.slice(1, 4).map((post) => ({ ...post, title: '' })))
+    fixtureState.cards = toCmsCards(posts.slice(1, 4).map((post) => ({ ...post, title: '' })))
     const html = render(createElement(Home))
 
     expect(html).toContain('How to Choose A Jeweler:<br/>Our 10-Point Framework')
@@ -134,7 +118,7 @@ describe('CMS article title and subtitle synchronization', () => {
   })
 
   it('does not substitute copy from a different slug even if its old title matches', () => {
-    fixtureState.homeCards = toCmsCards([{
+    fixtureState.cards = toCmsCards([{
       ...posts[1],
       slug: 'unrelated-guide',
       title: 'How to Choose A Jeweler: Our 10-Point Framework',
@@ -152,7 +136,7 @@ describe('CMS article title and subtitle synchronization', () => {
     const cards = toCmsCards(posts)
     const resources = mergePublishedArticleCards(cards)
     const topGuides = toTopGuideRows(posts.map((post) => ({ _key: post.slug!, post })))
-    fixtureState.resourceCards = resources
+    fixtureState.cards = cards
     const resourcesHtml = render(createElement(Resources), '/all-resources')
 
     for (const post of posts) {

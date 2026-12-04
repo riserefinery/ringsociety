@@ -25,15 +25,16 @@ describe('new trends canonical route and legacy aliases', () => {
     expect(runSearch('ring styles and diamond shapes in 2026').some((entry) => entry.to === TRENDS_2027_PATH)).toBe(true)
     expect(SEARCH_INDEX.find((entry) => entry.canonicalPath === '/guides/ideal-diamond-cut')?.to).toBe('/guides/ideal-diamond-cut')
   })
-  it.each(LEGACY_TRENDS_SLUGS)('redirects the exact old %s URL and its variants before locks for every host', (slug) => {
+  it.each(LEGACY_TRENDS_SLUGS)('redirects the exact old %s URL and its variants before the guide renderer for every host', (slug) => {
     const clean = `/guides/${slug}`
-    const lock = routes.findIndex((route) => route.src === '/guides/(.*)')
+    const renderer = routes.findIndex((route) => route.dest === '/api/render-guide')
+    expect(renderer).toBeGreaterThanOrEqual(0)
     for (const path of [clean, `${clean}/`, `${clean}/index`, `${clean}/index/`, `${clean}/index.html`, `${clean}/index.html/`]) {
       for (const host of ['ringsociety.com', 'www.ringsociety.com', 'preview.vercel.app']) {
         const index = routes.findIndex((route) => route.status === 308 && matches(route, path, host))
         expect(index).toBeGreaterThanOrEqual(0)
-        expect(index).toBeLessThan(lock)
-        expect(routes[index].headers).toEqual({ Location: `https://ringsociety.com${TRENDS_2027_PATH}`, 'X-Robots-Tag': 'noindex, follow' })
+        expect(index).toBeLessThan(renderer)
+        expect(routes[index].headers.Location).toBe(`https://ringsociety.com${TRENDS_2027_PATH}`)
         expect(routes.some((route) => route.headers?.['X-Robots-Tag'] === 'index, follow' && matches(route, path, host))).toBe(false)
       }
       expect(matchRoutes([{ path: '/', children: [...legacyTrendsRoutes, { path: 'guides/:slug' }] }], path)?.at(-1)?.route.element).toBeTruthy()
@@ -42,8 +43,9 @@ describe('new trends canonical route and legacy aliases', () => {
       expect(routes.some((route) => route.status === 308 && matches(route, path, 'ringsociety.com'))).toBe(false)
     }
   })
-  it('never approves the old slug for indexing or static output', () => {
+  it('does not treat the redirected old slug as a canonical indexable guide', () => {
     expect(isArticleIndexable({ slug: 'engagement-ring-trends-2026', noIndex: false, canonicalPath: '/guides/engagement-ring-trends-2026' } as any)).toBe(false)
+    expect(isArticleIndexable({ slug: 'engagement-ring-trends-2027', noIndex: true, canonicalPath: TRENDS_2027_PATH } as any)).toBe(true)
     expect(routes.some((route) => route.dest === '/approved-articles/engagement-ring-trends-2026.html')).toBe(false)
   })
 })

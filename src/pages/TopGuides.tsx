@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 import { topGuidesBg } from '../lib/assets'
 import { pillarGuides } from '../lib/content'
 import { PageHeader, GuideFeature, Newsletter, Reveal } from '../components'
 import { mergeTopGuideRows } from '../sanity/mappers'
-import { getCmsTopGuidesPage } from '../sanity/queries'
+import { getCachedCmsTopGuidesPage, getCmsTopGuidesPage } from '../sanity/queries'
 import { resolvePageHero } from '../sanity/pageHero'
 import type { CmsTopGuidesDocument } from '../sanity/types'
 
@@ -29,9 +30,11 @@ function preloadImage(source: string | undefined): Promise<void> {
 }
 
 export default function TopGuides() {
-  const [pageSettings, setPageSettings] = useState<CmsTopGuidesDocument | null>(null)
-  const [cmsResolved, setCmsResolved] = useState(false)
-  const [firstFeatureReady, setFirstFeatureReady] = useState(false)
+  const snapshot = useCorePageSnapshot()
+  const initialPage = snapshot ? snapshot.topGuides : getCachedCmsTopGuidesPage()
+  const [pageSettings, setPageSettings] = useState<CmsTopGuidesDocument | null>(() => initialPage)
+  const [cmsResolved, setCmsResolved] = useState(() => Boolean(initialPage))
+  const [firstFeatureReady, setFirstFeatureReady] = useState(() => Boolean(initialPage))
   useEffect(() => {
     let active = true
     getCmsTopGuidesPage().then(async (page) => {

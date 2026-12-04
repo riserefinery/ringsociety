@@ -89,7 +89,7 @@ describe('shared full-bleed hero and CTA layout', () => {
     expect(header).toContain('COMPACT_HEADER_ENTER_SCROLL_Y = 48')
     expect(header).toContain('COMPACT_HEADER_EXIT_SCROLL_Y = 16')
     expect(header).toContain('wasScrolled ? scrollY > COMPACT_HEADER_EXIT_SCROLL_Y : scrollY > COMPACT_HEADER_ENTER_SCROLL_Y')
-    expect(header).toContain('const [helloBarText, setHelloBarText] = useState<string | null>(null)')
+    expect(header).toContain('const [helloBarText, setHelloBarText] = useState<string | null>(() => (snapshot ? snapshot.siteSettings : getCachedCmsSiteSettings())?.helloBarText || null)')
     expect(header).toContain('settings?.helloBarText || DEFAULT_HELLO_BAR_TEXT')
     expect(header).toContain("{helloBarText ?? '\\u00a0'}")
     expect(header).toContain("showHelloBar ? 'flex' : 'hidden'")

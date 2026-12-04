@@ -9,7 +9,6 @@ export const pageSeo = defineType({
     defineField({ name: 'description', title: 'Share Description Override', description: 'Leave blank to use the article excerpt. Use this only when the shared-link description should differ from the page description.', type: 'text', rows: 3, validation: (Rule) => Rule.max(160) }),
     defineField({ name: 'canonicalPath', title: 'Canonical URL Override', description: 'Usually leave blank: the public Permalink is used automatically. Example override: /guides/how-to-buy-an-engagement-ring', type: 'string', validation: (Rule) => Rule.custom((value) => !value || String(value).startsWith('/') || 'Use a relative path beginning with /.') }),
     defineField({ name: 'openGraphImage', title: 'Share Image Override', description: 'Leave blank to use this guide’s Hero Image as the social share image.', type: 'image', options: { hotspot: true } }),
-    defineField({ name: 'noIndex', title: 'Prevent Search Indexing', type: 'boolean', initialValue: false }),
   ],
 })
 

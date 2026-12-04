@@ -5,8 +5,10 @@
    categories, overlays published CMS titles, and scores queries
    predictably over titles, categories and tags.
 ----------------------------------------------------------------*/
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { sanityClient } from '../sanity/client'
+import { getCachedCoreNavigationTitles } from '../sanity/coreNavigationCache'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 import { pillarGuides, allArticles, articleDocs, articlePathForTitle, FILTERS } from './content'
 import { canonicalGuideSlug, TRENDS_2027_PATH } from './guidePaths'
 
@@ -163,7 +165,7 @@ function subscribeToNavigationTitles(listener: () => void) {
 }
 
 export function getNavigationTitles(): ReadonlyMap<string, string> {
-  return navigationTitles
+  return navigationTitles.size ? navigationTitles : getCachedCoreNavigationTitles()
 }
 
 /** Share a small query across components; never start a request during SSR. */
@@ -198,12 +200,16 @@ export function refreshNavigationTitles(): Promise<void> {
   return titleRequest
 }
 
-/** Initial SSR/hydration uses local fallbacks; the browser refreshes after mount. */
+/** The public prerender can seed titles; the browser still refreshes after mount. */
 export function useNavigationTitles(enabled = true): ReadonlyMap<string, string> {
+  const snapshot = useCorePageSnapshot()
+  const serverTitles = useMemo(() => snapshot
+    ? new Map(snapshot.cards.flatMap((card) => card.to && card.title ? [[card.to, card.title] as [string, string]] : []))
+    : getCachedCoreNavigationTitles(), [snapshot])
   const titles = useSyncExternalStore(
     subscribeToNavigationTitles,
     getNavigationTitles,
-    () => EMPTY_TITLES,
+    () => serverTitles,
   )
   useEffect(() => {
     if (enabled) void refreshNavigationTitles()

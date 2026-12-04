@@ -36,7 +36,7 @@ describe('CMS route wiring', () => {
     expect(feature).toContain('src={guideFeature ?? feature}')
     expect(feature).toContain('aria-label={`Read ${title}`}')
     expect(feature).toContain('inline-flex h-[41px] w-fit')
-    expect(topGuides).toContain('const [cmsResolved, setCmsResolved] = useState(false)')
+    expect(topGuides).toContain('const [cmsResolved, setCmsResolved] = useState(() => Boolean(initialPage))')
     expect(topGuides).toContain('const guides = mergeTopGuideRows(pageSettings?.selectedPosts, pillarGuides)')
     expect(topGuides).toContain('aria-busy={!cmsResolved}')
     expect(topGuides).toContain('{guides.map((guide, index) => (')

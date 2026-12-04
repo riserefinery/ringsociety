@@ -144,7 +144,7 @@ function mapAndRender(payload: Payload, slug: string) {
     const html = renderToString(createElement(RouterProvider, { router }))
     // Limit content checks to the rendered reading column, excluding the TOC,
     // shared navigation and recommended cards, which legitimately repeat text.
-    const marker = '<div class="flex w-full flex-col gap-8 md:gap-12">'
+    const marker = '<div class="article-body flex w-full flex-col">'
     const start = html.indexOf(marker)
     const end = html.indexOf('<section aria-label="Article resources"', start)
     if (start < 0 || end < 0) throw new Error(`Missing rendered body/resources in ${slug}`)
@@ -177,12 +177,18 @@ function expectedBodyTypes(blocks: CmsPortableBlock[]) {
   return result
 }
 
+// The historical fixture predates the approved 2026-to-2027 canonical redirect.
+function expectedFixtureHref(href: string) {
+  return href === 'https://ringsociety.com/guides/engagement-ring-trends-2026'
+    ? 'https://ringsociety.com/guides/engagement-ring-trends-2027' : href
+}
+
 function linkSpans(blocks: CmsPortableBlock[]) {
   return blocks.flatMap((block) => {
     const definitions = new Map((block.markDefs ?? []).map((mark) => [mark._key, mark.href]))
     return (block.children ?? []).flatMap((child) => {
       const href = (child.marks ?? []).map((mark) => definitions.get(mark)).find(Boolean)
-      return href && child.text ? [{ href: escape(href), text: escape(child.text) }] : []
+      return href && child.text ? [{ href: escape(expectedFixtureHref(href)), text: escape(child.text) }] : []
     })
   })
 }
@@ -304,7 +310,7 @@ describe('six-article payload mapping and SSR (set ARTICLE_PACKAGES_DIR for real
         expect(image.note).toBeUndefined()
         expect(mapped.displayStyle).toBe('editorial')
         expect(mapped.mobileSrc).toBeUndefined()
-        expect(figure).toContain('<figure class="flex w-full flex-col gap-3 self-center md:max-w-[640px]">')
+        expect(figure).toContain('<figure class="article-body-image flex w-full flex-col gap-3">')
         expect(figure).not.toMatch(/<source\b|\bsrcSet=|<figcaption\b/)
       } else {
         expect(mapped.displayStyle).toBeUndefined()
@@ -312,7 +318,7 @@ describe('six-article payload mapping and SSR (set ARTICLE_PACKAGES_DIR for real
         expect(mobileRef).not.toBe(desktopRef)
         expect(mapped.mobileSrc).toContain(assetPart(mobileRef!))
         expect(new URL(mapped.mobileSrc!).searchParams.get('w')).toBe('900')
-        expect(figure).toContain('<figure class="flex flex-col gap-3">')
+        expect(figure).toContain('<figure class="article-body-image flex w-full flex-col gap-3">')
         expect(matches(figure, /<source\b/g)).toHaveLength(1)
         expect(figure).toContain(`<source media="(max-width: 767px)" srcSet="${escape(mapped.mobileSrc!)}"`)
         const caption = figure.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/)?.[1]
@@ -392,7 +398,7 @@ describe('six-article payload mapping and SSR (set ARTICLE_PACKAGES_DIR for real
 
     expect(payload.articleRelatedGuides).toHaveLength(fixture.guides)
     expect(payload.sources).toHaveLength(fixture.sources)
-    expect(doc.articleRelatedGuides).toEqual(payload.articleRelatedGuides.map(({ title, url }) => ({ title, url })))
+    expect(doc.articleRelatedGuides).toEqual(payload.articleRelatedGuides.map(({ title, url }) => ({ title, url: expectedFixtureHref(url) })))
     expect(doc.sources).toEqual(payload.sources.map(({ citation, url }) => ({ citation, url })))
     const details = matches(resourcesHtml, /<details\b[^>]*>[\s\S]*?<\/details>/g).map((match) => match[0])
     expect(details).toHaveLength(1 + Number(fixture.sources > 0))
@@ -400,7 +406,7 @@ describe('six-article payload mapping and SSR (set ARTICLE_PACKAGES_DIR for real
     const sources = details.filter((item) => /<summary\b[^>]*>\s*<span>Sources<\/span>/.test(item))
     expect(guides).toHaveLength(1)
     expect(sources).toHaveLength(Number(fixture.sources > 0))
-    expect(anchors(guides[0])).toEqual(payload.articleRelatedGuides.map(({ title, url }) => ({ href: escape(url), text: escape(title) })))
+    expect(anchors(guides[0])).toEqual(payload.articleRelatedGuides.map(({ title, url }) => ({ href: escape(expectedFixtureHref(url)), text: escape(title) })))
     if (fixture.sources) {
       expect(anchors(sources[0])).toEqual(payload.sources.map(({ url }) => ({ href: escape(url), text: escape(url) })))
       for (const source of payload.sources) expect(count(visible(sources[0]), escape(source.citation))).toBe(1)

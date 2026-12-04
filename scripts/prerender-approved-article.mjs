@@ -89,10 +89,10 @@ export function composeApprovedArticleHtml(shell, result, expectedSlug = result?
   const { html, doc, meta, structuredData } = result
   const canonicalPath = `/guides/${expectedSlug}`
   const canonical = `https://ringsociety.com${canonicalPath}`
-  if (!approvedSlugs.includes(expectedSlug) || doc?.slug !== expectedSlug || doc.noIndex !== false || meta?.noIndex !== false
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(expectedSlug) || doc?.slug !== expectedSlug || meta?.noIndex !== false
     || (doc.canonicalPath != null && doc.canonicalPath !== canonicalPath)
     || meta.canonical !== canonical || !Array.isArray(doc.intro) || !hasBodyText(doc.body)) {
-    throw new Error('Refusing to emit an unapproved or incomplete article')
+    throw new Error('Refusing to emit an incomplete or misrouted article')
   }
   for (const value of [doc.title, doc.subtitle, doc.hero, meta.title, meta.description, meta.image]) {
     if (typeof value !== 'string' || !value.trim()) throw new Error('Missing required article content or metadata')
@@ -167,11 +167,15 @@ export async function writeApprovedArticleArtifacts(shell, entry, directory) {
   await rm(directory, { recursive: true, force: true })
   try {
     if (entry.CANONICAL_ORIGIN !== 'https://ringsociety.com'
-      || JSON.stringify(entry.APPROVED_ARTICLE_SLUGS) !== JSON.stringify(approvedSlugs)) {
-      throw new Error('SSR entry approval constants do not match the isolated output allowlist')
+      || typeof entry.listPublishedArticleSlugs !== 'function') {
+      throw new Error('SSR entry is missing its published guide inventory')
+    }
+    const slugs = await entry.listPublishedArticleSlugs()
+    if (!Array.isArray(slugs) || !slugs.length || new Set(slugs).size !== slugs.length || slugs.some((slug) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+      throw new Error('Invalid or duplicate published guide inventory')
     }
     const generated = []
-    for (const slug of approvedSlugs) {
+    for (const slug of slugs) {
       const result = await entry.renderApprovedArticle(slug)
       generated.push({ slug, output: composeApprovedArticleHtml(shell, result, slug), blocks: result.doc.body.length })
     }

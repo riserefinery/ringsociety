@@ -4,16 +4,15 @@
   "outputDirectory": "dist",
   "routes": [
     {
-      "src": "/text-us-949-630-3642(?:\\.html)?/?",
+      "src": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "^ringsociety\\.com$"
+        }
+      ],
       "headers": {
         "X-Robots-Tag": "noindex, nofollow"
-      },
-      "continue": true
-    },
-    {
-      "src": "/diamond-card-terms-and-eligibility",
-      "headers": {
-        "X-Robots-Tag": "noindex, follow"
       },
       "continue": true
     },
@@ -28,354 +27,218 @@
       "dest": "/robots-production.txt"
     },
     {
-      "src": "/guides/how-to-buy-an-engagement-ring/(?:index(?:\\.html)?/?)?$",
+      "src": "/guides/go-big-or-shop-small(?:/(?:index(?:\\.html)?/?)?)?$",
       "status": 308,
       "headers": {
-        "Location": "https://ringsociety.com/guides/how-to-buy-an-engagement-ring",
-        "X-Robots-Tag": "noindex, follow"
+        "Location": "https://ringsociety.com/guides/big-box-vs-local-vs-online-jewelers"
       }
-    },
-    {
-      "src": "/guides/how-to-buy-an-engagement-ring$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/how-to-buy-an-engagement-ring.html"
-    },
-    {
-      "src": "/guides/engagement-ring-settings-and-styles/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-settings-and-styles",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/engagement-ring-settings-and-styles$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/engagement-ring-settings-and-styles.html"
-    },
-    {
-      "src": "/guides/how-to-choose-a-jeweler/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/how-to-choose-a-jeweler",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/how-to-choose-a-jeweler$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/how-to-choose-a-jeweler.html"
-    },
-    {
-      "src": "/guides/engagement-rings-with-hidden-halos/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-rings-with-hidden-halos",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/engagement-rings-with-hidden-halos$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/engagement-rings-with-hidden-halos.html"
-    },
-    {
-      "src": "/guides/natural-vs-lab-grown-diamonds/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/natural-vs-lab-grown-diamonds",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/natural-vs-lab-grown-diamonds$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/natural-vs-lab-grown-diamonds.html"
-    },
-    {
-      "src": "/guides/which-diamond-shape-looks-biggest/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/which-diamond-shape-looks-biggest",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/which-diamond-shape-looks-biggest$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/which-diamond-shape-looks-biggest.html"
-    },
-    {
-      "src": "/guides/ultimate-guide-to-diamond-clarity/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/ultimate-guide-to-diamond-clarity",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/ultimate-guide-to-diamond-clarity$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/ultimate-guide-to-diamond-clarity.html"
-    },
-    {
-      "src": "/guides/big-box-vs-local-vs-online-jewelers/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/big-box-vs-local-vs-online-jewelers",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/big-box-vs-local-vs-online-jewelers$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/big-box-vs-local-vs-online-jewelers.html"
-    },
-    {
-      "src": "/guides/how-to-find-her-ring-size/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/how-to-find-her-ring-size",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/how-to-find-her-ring-size$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/how-to-find-her-ring-size.html"
-    },
-    {
-      "src": "/guides/what-drives-diamond-pricing/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/what-drives-diamond-pricing",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/what-drives-diamond-pricing$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/what-drives-diamond-pricing.html"
-    },
-    {
-      "src": "/guides/4cs-of-diamonds/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/4cs-of-diamonds",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/4cs-of-diamonds$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/4cs-of-diamonds.html"
-    },
-    {
-      "src": "/guides/engagement-ring-budgets/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-budgets",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/engagement-ring-budgets$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/engagement-ring-budgets.html"
-    },
-    {
-      "src": "/guides/ideal-diamond-cut/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/ideal-diamond-cut",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/ideal-diamond-cut$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/ideal-diamond-cut.html"
-    },
-    {
-      "src": "/guides/engagement-ring-trends-2027/(?:index(?:\\.html)?/?)?$",
-      "status": 308,
-      "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
-        "X-Robots-Tag": "noindex, follow"
-      }
-    },
-    {
-      "src": "/guides/engagement-ring-trends-2027$",
-      "has": [
-        {
-          "type": "host",
-          "value": "^ringsociety\\.com$"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "index, follow"
-      },
-      "dest": "/approved-articles/engagement-ring-trends-2027.html"
     },
     {
       "src": "/guides/engagement-ring-trends-2026(?:/(?:index(?:\\.html)?/?)?)?$",
       "status": 308,
       "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
-        "X-Robots-Tag": "noindex, follow"
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027"
       }
     },
     {
       "src": "/guides/most-popular-trending-ring-styles-2026(?:/(?:index(?:\\.html)?/?)?)?$",
       "status": 308,
       "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
-        "X-Robots-Tag": "noindex, follow"
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027"
       }
     },
     {
       "src": "/guides/the-most-popular-and-trending-ring-styles-and-diamond-shapes-in-2026(?:/(?:index(?:\\.html)?/?)?)?$",
       "status": 308,
       "headers": {
-        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027",
-        "X-Robots-Tag": "noindex, follow"
+        "Location": "https://ringsociety.com/guides/engagement-ring-trends-2027"
       }
     },
     {
-      "src": "/approved-articles/(.*)",
+      "src": "/(?:do-not-sell|do-not-disclose-my-personal-information)/?$",
+      "status": 308,
       "headers": {
-        "X-Robots-Tag": "noindex, follow"
-      },
-      "continue": true
+        "Location": "https://ringsociety.com/privacy-choices"
+      }
     },
     {
-      "src": "/guides/(.*)",
+      "src": "/guides/([a-z0-9]+(?:-[a-z0-9]+)*)/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
       "headers": {
-        "X-Robots-Tag": "noindex, follow"
-      },
-      "continue": true
+        "Location": "https://ringsociety.com/guides/$1"
+      }
     },
     {
-      "src": "/guides/([a-z0-9]+(?:-[a-z0-9]+)*)",
-      "has": [
+      "src": "/guides/([a-z0-9]+(?:-[a-z0-9]+)*)$",
+      "transforms": [
         {
-          "type": "header",
-          "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|facebot|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|imessage).*"
+          "type": "request.path",
+          "op": "set",
+          "args": "/guides/$1"
         }
       ],
-      "dest": "/api/guide-share?slug=$1"
+      "dest": "/api/render-guide"
+    },
+    {
+      "src": "/approved-articles/([a-z0-9]+(?:-[a-z0-9]+)*)\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/guides/$1"
+      }
+    },
+    {
+      "src": "/(top-guides|all-resources|our-mission|contact|privacy-policy|terms-and-conditions|diamond-card-terms-and-eligibility|accessibility|privacy-choices|privacy-request)/(?:index(?:\\.html)?/?)?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/$1"
+      }
+    },
+    {
+      "src": "/index(?:\\.html)?/?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/"
+      }
+    },
+    {
+      "src": "/sitemap\\.xml$",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/sitemap.xml"
+        }
+      ],
+      "dest": "/api/sitemap"
+    },
+    {
+      "src": "/$",
+      "dest": "/site-pages/home.html"
+    },
+    {
+      "src": "/top-guides$",
+      "dest": "/site-pages/top-guides.html"
+    },
+    {
+      "src": "/all-resources$",
+      "dest": "/site-pages/all-resources.html"
+    },
+    {
+      "src": "/our-mission$",
+      "dest": "/site-pages/our-mission.html"
+    },
+    {
+      "src": "/contact$",
+      "dest": "/site-pages/contact.html"
+    },
+    {
+      "src": "/privacy-policy$",
+      "dest": "/site-pages/privacy-policy.html"
+    },
+    {
+      "src": "/terms-and-conditions$",
+      "dest": "/site-pages/terms-and-conditions.html"
+    },
+    {
+      "src": "/diamond-card-terms-and-eligibility$",
+      "dest": "/site-pages/diamond-card-terms-and-eligibility.html"
+    },
+    {
+      "src": "/accessibility$",
+      "dest": "/site-pages/accessibility.html"
+    },
+    {
+      "src": "/privacy-choices$",
+      "dest": "/site-pages/privacy-choices.html"
+    },
+    {
+      "src": "/privacy-request$",
+      "dest": "/site-pages/privacy-request.html"
+    },
+    {
+      "src": "/site-pages/home\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/"
+      }
+    },
+    {
+      "src": "/site-pages/top-guides\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/top-guides"
+      }
+    },
+    {
+      "src": "/site-pages/all-resources\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/all-resources"
+      }
+    },
+    {
+      "src": "/site-pages/our-mission\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/our-mission"
+      }
+    },
+    {
+      "src": "/site-pages/contact\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/contact"
+      }
+    },
+    {
+      "src": "/site-pages/privacy-policy\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/privacy-policy"
+      }
+    },
+    {
+      "src": "/site-pages/terms-and-conditions\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/terms-and-conditions"
+      }
+    },
+    {
+      "src": "/site-pages/diamond-card-terms-and-eligibility\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/diamond-card-terms-and-eligibility"
+      }
+    },
+    {
+      "src": "/site-pages/accessibility\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/accessibility"
+      }
+    },
+    {
+      "src": "/site-pages/privacy-choices\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/privacy-choices"
+      }
+    },
+    {
+      "src": "/site-pages/privacy-request\\.html$",
+      "status": 308,
+      "headers": {
+        "Location": "https://ringsociety.com/privacy-request"
+      }
     },
     {
       "handle": "filesystem"
     },
     {
       "src": "/(.*)",
-      "dest": "/index.html"
+      "status": 404,
+      "dest": "/404.html"
     }
   ],
   "headers": [

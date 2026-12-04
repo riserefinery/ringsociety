@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { composeApprovedArticleHtml, serializeJson, approvedSlugs, writeApprovedArticleArtifacts } from '../scripts/prerender-approved-article.mjs'
 
 const shell = `<!doctype html><html><head><title>Old</title><meta name="description" content="one"><meta name="description" content="two"><meta name="robots" content="noindex, nofollow"><meta property="og:title" content="Old"><link rel="canonical" href="https://ringsociety.com/"><script type="application/ld+json">{}</script><script type="module" src="/assets/app-a1.js"></script><link rel="stylesheet" href="/assets/app-a1.css"></head><body><div id="root"></div></body></html>`
-const held = ['unapproved-guide', 'engagement-ring-trends-2026']
+const publishedSlugs = [...approvedSlugs, 'new-published-guide']
 function resultFor(slug: string) {
   const doc = {
     slug, title: `Article <${slug}>`, subtitle: `Excerpt ${slug}`, hero: `https://cdn.sanity.io/${slug}.jpg`,
@@ -17,8 +17,8 @@ function resultFor(slug: string) {
   return { doc, meta, structuredData, html: `<main><h1>Article ${slug}</h1><p>${doc.body[0].text}</p></main><footer>Footer</footer>` }
 }
 
-describe('approved article initial HTML', () => {
-  it.each(approvedSlugs)('emits one body, own metadata, schema, and snapshot for %s', (slug: string) => {
+describe('published article initial HTML', () => {
+  it.each(publishedSlugs)('emits one body, own metadata, schema, and snapshot for %s', (slug: string) => {
     const result = resultFor(slug)
     const html = composeApprovedArticleHtml(shell, result, slug)
     for (const pattern of [/<title>/g, /name="description"/g, /name="robots"/g, /rel="canonical"/g, /property="og:title"/g]) {
@@ -53,12 +53,11 @@ describe('approved article initial HTML', () => {
     expect(encoded).not.toContain('>')
     expect(JSON.parse(encoded)).toEqual(value)
   })
-  it.each(approvedSlugs)('refuses incomplete, misrouted or mismatched input for %s', (slug: string) => {
+  it.each(publishedSlugs)('refuses incomplete, misrouted or mismatched input for %s', (slug: string) => {
     const result = resultFor(slug)
     const { doc, meta, structuredData } = result
     for (const bad of [
-      { ...result, doc: { ...doc, noIndex: true } },
-      { ...result, doc: { ...doc, noIndex: undefined } },
+      { ...result, meta: { ...meta, noIndex: true } },
       { ...result, doc: { ...doc, slug: 'other-guide' } },
       { ...result, doc: { ...doc, body: [] } },
       { ...result, doc: { ...doc, body: [{ type: 'p', text: '  ' }] } },
@@ -77,33 +76,39 @@ describe('approved article initial HTML', () => {
     ]) expect(() => composeApprovedArticleHtml(shell, bad, slug)).toThrow()
     expect(() => composeApprovedArticleHtml(shell.replace('<div id="root"></div>', ''), result, slug)).toThrow()
     expect(() => composeApprovedArticleHtml(shell, result, 'other-guide')).toThrow()
-    expect(() => composeApprovedArticleHtml(shell, result, approvedSlugs.find((s: string) => s !== slug))).toThrow()
+    expect(() => composeApprovedArticleHtml(shell, result, publishedSlugs.find((s: string) => s !== slug))).toThrow()
   })
-  it.each(held)('refuses to compose held %s even with otherwise valid indexable data', (slug) => {
-    expect(() => composeApprovedArticleHtml(shell, resultFor(slug), slug)).toThrow(/unapproved/)
+  it('accepts a newly published guide independently of the old allowlist and old CMS flag', () => {
+    const result = resultFor('new-published-guide')
+    for (const flag of [true, false, undefined]) {
+      const html = composeApprovedArticleHtml(shell, { ...result, doc: { ...result.doc, noIndex: flag } }, result.doc.slug)
+      expect(html).toContain('<meta name="robots" content="index, follow" />')
+      expect(html).toContain('Actual CMS body new-published-guide')
+    }
   })
-  it('writes all fourteen distinct artifacts together and removes stale output on any late failure', async () => {
+  it('writes the published inventory together and removes stale output on any late failure', async () => {
     const temporary = await mkdtemp(join(tmpdir(), 'ring-society-indexing-'))
     const directory = join(temporary, 'approved-articles')
-    const entry = { CANONICAL_ORIGIN: 'https://ringsociety.com', APPROVED_ARTICLE_SLUGS: approvedSlugs, renderApprovedArticle: async (slug: string) => resultFor(slug) }
+    const entry = { CANONICAL_ORIGIN: 'https://ringsociety.com', listPublishedArticleSlugs: async () => publishedSlugs, renderApprovedArticle: async (slug: string) => resultFor(slug) }
     try {
       await mkdir(directory)
       await writeFile(join(directory, 'stale.html'), 'stale')
-      for (const slug of held) await writeFile(join(directory, `${slug}.html`), 'stale held artifact')
       const files = await writeApprovedArticleArtifacts(shell, entry, directory)
-      expect(files).toHaveLength(14)
-      expect((await readdir(directory)).sort()).toEqual(approvedSlugs.map((slug: string) => `${slug}.html`).sort())
-      for (const slug of approvedSlugs) expect(await readFile(join(directory, `${slug}.html`), 'utf8')).toContain(`Actual CMS body ${slug}`)
+      expect(files).toHaveLength(publishedSlugs.length)
+      expect((await readdir(directory)).sort()).toEqual(publishedSlugs.map((slug: string) => `${slug}.html`).sort())
+      for (const slug of publishedSlugs) expect(await readFile(join(directory, `${slug}.html`), 'utf8')).toContain(`Actual CMS body ${slug}`)
       const failingEntry = { ...entry, renderApprovedArticle: async (slug: string) => {
-        if (slug === approvedSlugs[approvedSlugs.length - 1]) throw new Error('last record is noindexed')
+        if (slug === publishedSlugs[publishedSlugs.length - 1]) throw new Error('last record is invalid')
         return resultFor(slug)
       } }
-      await expect(writeApprovedArticleArtifacts(shell, failingEntry, directory)).rejects.toThrow('last record is noindexed')
+      await expect(writeApprovedArticleArtifacts(shell, failingEntry, directory)).rejects.toThrow('last record is invalid')
       await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' })
-      await mkdir(directory)
-      await writeFile(join(directory, 'stale.html'), 'stale')
-      await expect(writeApprovedArticleArtifacts(shell, { ...entry, APPROVED_ARTICLE_SLUGS: approvedSlugs.slice(0, -1) }, directory)).rejects.toThrow(/allowlist/)
-      await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' })
+      for (const invalidInventory of [[], ['valid', 'valid'], ['../escape'], ['UPPER']]) {
+        await mkdir(directory)
+        await writeFile(join(directory, 'stale.html'), 'stale')
+        await expect(writeApprovedArticleArtifacts(shell, { ...entry, listPublishedArticleSlugs: async () => invalidInventory }, directory)).rejects.toThrow(/inventory/)
+        await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' })
+      }
     } finally {
       await rm(temporary, { recursive: true, force: true })
     }

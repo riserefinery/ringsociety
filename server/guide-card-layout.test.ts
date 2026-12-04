@@ -14,31 +14,21 @@ import type { Article as ResourceArticle, ArticleDoc } from '../src/lib/content'
 
 // Render the real page grids with deterministic, varied CMS content and no CMS requests.
 const fixtureState = vi.hoisted(() => ({
-  homeCards: null as Card[] | null,
-  resourceCards: null as ResourceArticle[] | null,
+  cachedCards: null as ResourceArticle[] | null,
   article: null as ArticleDoc | null,
 }))
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>()
-  return {
-    ...actual,
-    useState: ((initial: unknown) => {
-      if (fixtureState.homeCards !== null && Array.isArray(initial) && initial.length === 0) return [fixtureState.homeCards, () => {}]
-      if (fixtureState.resourceCards !== null && Array.isArray(initial) && initial[0] && typeof initial[0] === 'object' && 'filters' in initial[0]) return [fixtureState.resourceCards, () => {}]
-      return actual.useState(initial)
-    }) as typeof actual.useState,
-  }
-})
 vi.mock('../src/sanity/queries', () => ({
   getCmsArticleCards: async () => [],
   getCmsArticle: async () => null,
   getCmsPage: async () => null,
+  getCachedCmsArticleCards: () => fixtureState.cachedCards,
+  getCachedCmsPage: () => null,
   getCachedCmsArticle: (slug: string | undefined) => slug === fixtureState.article?.slug ? fixtureState.article : null,
   prefetchCmsArticle: () => {},
 }))
 
 import GuideCard from '../src/components/GuideCard'
-import { articleDocs, articlePathForTitle } from '../src/lib/content'
+import { allArticles, articleDocs, articlePathForTitle } from '../src/lib/content'
 import Resources from '../src/pages/Resources'
 import Home from '../src/pages/Home'
 import Article from '../src/pages/Article'
@@ -70,15 +60,20 @@ const homeTitleGroups = [
     'The Ideal Diamond Cut: How to Choose the Right Diamond for Your Ring Setting and Budget',
   ],
 ]
-fixtureState.resourceCards = cards.map((card) => ({ ...card, filters: ['most-loved'] }))
-fixtureState.homeCards = homeTitleGroups.flatMap((titles) => cards.slice(0, 3).map((card, index) => ({ ...card, to: articlePathForTitle(titles[index]) })))
+// Match the first six fallback routes so the real resource merge overlays them
+// while retaining the remaining local cards, just as a partial CMS cache does.
+const resourceCards: ResourceArticle[] = cards.map((card, index) => ({ ...card, to: articlePathForTitle(allArticles[index].title), filters: ['most-loved'] }))
+const homeCards: ResourceArticle[] = homeTitleGroups.flatMap((titles) => cards.slice(0, 3).map((card, index) => ({ ...card, to: articlePathForTitle(titles[index]), filters: ['most-loved'] })))
 fixtureState.article = { ...articleDocs[0], slug: 'layout-test', related: cards.slice(0, 3) }
 
 function renderPage(element: ReactElement, path: string) {
   return renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, element))
 }
+fixtureState.cachedCards = resourceCards
 const resourcesMarkup = renderPage(createElement(Resources), '/all-resources')
+fixtureState.cachedCards = homeCards
 const homeMarkup = renderPage(createElement(Home), '/')
+fixtureState.cachedCards = null
 const articleMarkup = renderPage(createElement(Routes, null, createElement(Route, { path: '/guides/:slug', element: createElement(Article) })), '/guides/layout-test')
 const standaloneMarkup = renderPage(createElement('div', { className: 'grid grid-cols-1 gap-5 md:grid-cols-3' }, cards.slice(0, 3).map((card) => createElement('div', { className: 'h-full', key: card.title }, createElement(GuideCard, { card })))), '/')
 
@@ -145,9 +140,10 @@ describe('GuideCard page fixtures', () => {
     for (const [surface, heading] of Object.entries(headings) as [Exclude<Surface, 'standalone'>, string][]) {
       expect(markupFor[surface]).toContain(heading)
     }
-    expect(resourcesMarkup.match(/<article\b/g)).toHaveLength(6)
+    expect(resourcesMarkup.match(/<article\b/g)).toHaveLength(allArticles.length)
     expect(homeMarkup.match(/<article\b/g)).toHaveLength(9)
     expect(articleMarkup.match(/<article\b/g)).toHaveLength(3)
+    for (const card of cards) expect(resourcesMarkup).toContain(card.title)
     for (const card of cards.slice(0, 3)) expect(homeMarkup.split(card.title)).toHaveLength(7)
   })
 
@@ -215,7 +211,7 @@ for (const engine of engines) describe.skipIf(!engine.available)(`guide card res
       await page.setContent(`<style>${css}\n* { transition: none !important; animation: none !important; }</style>${markupFor[surface]}`)
       const container = surface === 'standalone' ? page.locator('body') : page.locator('section').filter({ has: page.getByRole('heading', { name: headings[surface], exact: true }) })
       const locator = container.locator('article')
-      expect(await locator.count()).toBe(surface === 'resources' ? 6 : 3)
+      expect(await locator.count()).toBe(surface === 'resources' ? allArticles.length : 3)
       const result = await locator.evaluateAll((articles) => articles.map((article) => {
         const body = article.lastElementChild as HTMLElement
         const eyebrow = body.querySelector('p')!
@@ -244,9 +240,11 @@ for (const engine of engines) describe.skipIf(!engine.available)(`guide card res
       }))
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       for (const [index, card] of result.entries()) {
-        expect(card.titleText).toBe(cards[index].title)
-        expect(card.excerptText).toBe(cards[index].excerpt?.trim() ? cards[index].excerpt : null)
-        expect(card.ctaText).toBe(cards[index].cta)
+        if (index < cards.length) {
+          expect(card.titleText).toBe(cards[index].title)
+          expect(card.excerptText).toBe(cards[index].excerpt?.trim() ? cards[index].excerpt : null)
+          expect(card.ctaText).toBe(cards[index].cta)
+        }
         expect(card.image.height).toBeCloseTo(288, 0)
         expect(card.title.top - card.eyebrow.bottom).toBeCloseTo(16, 0)
         if (card.excerpt) {

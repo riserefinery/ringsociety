@@ -125,7 +125,7 @@ function mapAndRender(payload: Payload, slug: string) {
     const html = renderToString(createElement(RouterProvider, { router }))
     // Limit content checks to the rendered reading column, excluding the TOC,
     // shared navigation and recommended cards, which legitimately repeat text.
-    const marker = '<div class="flex w-full flex-col gap-8 md:gap-12">'
+    const marker = '<div class="article-body flex w-full flex-col">'
     const start = html.indexOf(marker)
     const end = html.indexOf('<section aria-label="Article resources"', start)
     if (start < 0 || end < 0) throw new Error(`Missing rendered body/resources in ${slug}`)

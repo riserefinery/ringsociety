@@ -162,27 +162,16 @@ function Lightbox({
 
 /* ---------- body renderer ---------- */
 
-// Only these guides have requested full-column editorial photos; retain the
-// established capped presentation for editorial images in other guides.
-const fullWidthEditorialGuideSlugs = new Set([
-  'big-box-vs-local-vs-online-jewelers',
-  'how-to-find-her-ring-size',
-  'what-drives-diamond-pricing',
-  'engagement-ring-trends-2027',
-])
-
 export function ArticleBody({
   intro,
   body,
   onZoom,
   galleryIndexOf,
-  fullWidthEditorialImages = false,
 }: {
   intro: ArticleBlock[]
   body: ArticleBlock[]
   onZoom: (i: number) => void
   galleryIndexOf: (src: string) => number
-  fullWidthEditorialImages?: boolean
 }) {
   const Divider = () => <div className="h-px w-full bg-[#abb7b1]/20" />
 
@@ -392,7 +381,7 @@ export function ArticleBody({
         const gi = galleryIndexOf(block.src)
         const isEditorial = block.displayStyle === 'editorial'
         return (
-          <figure key={key} className={isEditorial ? `flex w-full flex-col gap-3 self-center${fullWidthEditorialImages ? '' : ' md:max-w-[640px]'}` : 'flex flex-col gap-3'}>
+          <figure key={key} className="article-body-image flex w-full flex-col gap-3">
             <div className="group relative overflow-hidden rounded-[8px]">
               <ResponsiveImage
                 fallbackSrc={block.src}
@@ -433,14 +422,14 @@ export function ArticleBody({
 
   let key = 0
   return (
-    <div className="flex w-full flex-col gap-8 md:gap-12">
+    <div className="article-body flex w-full flex-col">
       <div className="body-copy flex flex-col gap-4 text-black md:gap-5">
         {intro.map((b) => (
           <p key={key++}>{b.type === 'p' ? renderInline(b.inline, b.text) : ''}</p>
         ))}
       </div>
       {sections.map((section, si) => (
-        <div key={si} className="flex flex-col gap-6 md:gap-6">
+        <div key={si} className="article-body-section flex flex-col">
           {/* An editorial image between the intro and the first H2 is not a
               separate section; keep the existing divider before that H2. */}
           {!(si === 0 && section.length === 1 && section[0].type === 'image'
@@ -884,7 +873,7 @@ export default function Article() {
             <div className="flex flex-col md:flex-row">
               {/* text */}
               <motion.div
-                className="order-2 flex flex-col gap-6 px-6 py-12 md:order-1 md:w-1/2 md:justify-center md:gap-[66px] md:px-[96px] md:py-[52px]"
+                className="order-2 flex flex-col gap-6 px-6 py-12 md:order-1 md:w-1/2 md:justify-center md:gap-10 md:px-8 lg:gap-[66px] lg:px-[96px] lg:py-[52px]"
                 variants={staggerContainer}
                 initial={prefersReducedMotion ? false : 'hidden'}
                 animate={prefersReducedMotion || heroReady ? 'show' : 'hidden'}
@@ -894,7 +883,7 @@ export default function Article() {
                 </motion.p>
                 <motion.div variants={fadeUp} className="flex flex-col gap-4 md:gap-6">
                   <motion.h1
-                    className="text-[38px] leading-[1.1] tracking-[-0.5px] text-black md:text-[58px] md:tracking-[-1px]"
+                    className="text-[38px] leading-[1.1] tracking-[-0.5px] text-black md:text-[42px] md:tracking-[-1px] lg:text-[58px]"
                     style={{ fontFamily: serif }}
                   >
                     {doc.title}
@@ -914,7 +903,7 @@ export default function Article() {
               </motion.div>
               {/* photo */}
               <div
-                className={`relative order-1 h-[316px] w-full md:order-2 md:h-[551px] md:w-1/2 ${heroReady ? 'article-hero-image-expand' : ''}`}
+                className={`relative order-1 h-[316px] w-full md:order-2 md:h-auto md:min-h-[551px] md:w-1/2 ${heroReady ? 'article-hero-image-expand' : ''}`}
               >
                 <ResponsiveImage
                   image={doc.slug === 'engagement-ring-trends-2027' && doc.heroImage?.mainImage?.asset?._ref === 'image-f442c53197b0e0d50d2fcc2171e20dc24343ff39-1649x2048-webp'
@@ -922,7 +911,7 @@ export default function Article() {
                     : doc.heroImage}
                   fallbackSrc={doc.hero}
                   alt=""
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover md:absolute md:inset-0"
                   sizes="(min-width: 768px) 50vw, 100vw"
                   onLoad={revealHero}
                 />
@@ -946,7 +935,6 @@ export default function Article() {
               body={doc.body}
               onZoom={(i) => setLightbox(i)}
               galleryIndexOf={galleryIndexOf}
-              fullWidthEditorialImages={fullWidthEditorialGuideSlugs.has(doc.slug)}
             />
             <ArticleEndMatter
               relatedGuides={doc.articleRelatedGuides ?? []}

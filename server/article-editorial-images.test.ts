@@ -57,7 +57,7 @@ describe('editorial native inline image mapping and rendering', () => {
     expect(dividers(html)).toBe(2)
     expect(html.indexOf('Intro text')).toBeLessThan(html.indexOf('alt="Portrait alt"'))
     expect(html.indexOf('alt="Portrait alt"')).toBeLessThan(html.indexOf('First heading'))
-    expect(html).toContain('w-full flex-col gap-3 self-center md:max-w-[640px]')
+    expect(html).toContain('article-body-image flex w-full flex-col gap-3')
     expect(html).not.toContain('Hidden caption')
     expect(html).not.toContain('Hidden note')
     expect(html).not.toContain('/ignored.webp')
@@ -70,7 +70,7 @@ describe('editorial native inline image mapping and rendering', () => {
     expect(dividers(render([editorial]))).toBe(1)
     expect(dividers(render([{ type: 'p', text: 'Leading paragraph' }, editorial, heading]))).toBe(2)
     const html = render([standard, heading])
-    expect(html).toContain('<figure class="flex flex-col gap-3">')
+    expect(html).toContain('<figure class="article-body-image flex w-full flex-col gap-3">')
     expect(html).toContain('srcSet="/diagram-mobile.webp"')
     expect(html).toContain('Diagram caption')
     expect(html).toContain('Diagram note')
@@ -135,7 +135,7 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
         return { photo: rect(photo), photoImage: rect(photo.querySelector('img')!), diagram: rect(diagram), body: rect(body), sectionChildren, overflow: document.documentElement.scrollWidth > innerWidth }
       })
       expect(layout.overflow).toBe(false)
-      expect(layout.photo.width).toBeCloseTo(width < 768 ? layout.body.width : Math.min(layout.body.width, 640), 0)
+      expect(layout.photo.width).toBeCloseTo(layout.body.width, 0)
       expect(layout.photoImage.width).toBeCloseTo(layout.photo.width, 0)
       expect(layout.photoImage.height / layout.photoImage.width).toBeCloseTo(1.25, 2)
       expect(layout.diagram.width).toBeCloseTo(layout.body.width, 0)
@@ -185,13 +185,14 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
   }, 30000)
 
   it.each([
-    ['big-box-vs-local-vs-online-jewelers', true],
-    ['how-to-find-her-ring-size', true],
-    ['what-drives-diamond-pricing', true],
-    ['engagement-ring-trends-2027', true],
-    ['how-to-buy-an-engagement-ring', false],
-    ['engagement-ring-trends-2027-other', false],
-  ])('sizes portrait and square photos for %s without changing other image types', async (slug, fullWidth) => {
+    ['big-box-vs-local-vs-online-jewelers'],
+    ['how-to-find-her-ring-size'],
+    ['what-drives-diamond-pricing'],
+    ['engagement-ring-trends-2027'],
+    ['how-to-buy-an-engagement-ring'],
+    ['engagement-ring-trends-2027-other'],
+    ['a-future-guide'],
+  ])('sizes portrait and square photos for %s without changing other image types', async (slug) => {
     const context = await browser.newContext({ viewport: { width: 375, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
     const nonGet = await routeFixture(context)
     const page = await context.newPage()
@@ -216,17 +217,15 @@ describe.skipIf(!existsSync('/usr/bin/chromium'))('editorial and standard images
             diagram: measure('Existing diagram'), overflow: document.documentElement.scrollWidth > innerWidth,
           }
         })
-        const expectedWidth = !fullWidth && width >= 768 ? Math.min(layout.body.width, 640) : layout.body.width
+        const expectedWidth = layout.body.width
         expect(layout.overflow).toBe(false)
         for (const photo of [layout.portrait, layout.square]) {
           expect(photo.figure.width).toBeCloseTo(expectedWidth, 0)
           expect(photo.image.width).toBeCloseTo(expectedWidth, 0)
           expect(photo.image.height / photo.image.width).toBeCloseTo(photo.naturalHeight / photo.naturalWidth, 2)
           expect(photo.figure.left + photo.figure.right).toBeCloseTo(layout.body.left + layout.body.right, 0)
-          if (fullWidth) {
-            expect(photo.image.left).toBeCloseTo(layout.body.left, 0)
-            expect(photo.image.right).toBeCloseTo(layout.body.right, 0)
-          }
+          expect(photo.image.left).toBeCloseTo(layout.body.left, 0)
+          expect(photo.image.right).toBeCloseTo(layout.body.right, 0)
         }
         expect(layout.diagram.figure.width).toBeCloseTo(layout.body.width, 0)
       }

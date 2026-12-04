@@ -29,7 +29,7 @@ describe.skipIf(!existsSync(executablePath))('article title in the browser', () 
     { name: 'terminal brand with a different separator and case', host: '127.0.0.1', shareTitle: 'A guide - ring society', noIndex: true, expected: 'A guide - ring society', robots: 'noindex, follow' },
     { name: 'indexed approved title', host: 'ringsociety.com', shareTitle: approved, noIndex: false, expected: approved, robots: 'index, follow' },
     { name: 'indexed unbranded title', host: 'ringsociety.com', shareTitle: 'An older guide', noIndex: false, expected: 'An older guide', robots: 'index, follow' },
-    { name: 'explicit noindex on production host', host: 'ringsociety.com', shareTitle: 'An older guide', noIndex: true, expected: 'An older guide | Ring Society', robots: 'noindex, follow' },
+    { name: 'old noindex flag does not change the production title or indexing', host: 'ringsociety.com', shareTitle: 'An older guide', noIndex: true, expected: 'An older guide', robots: 'index, follow' },
   ])('$name', async ({ host, shareTitle, noIndex, expected, robots }) => {
     const page = await browser.newPage({ serviceWorkers: 'block' })
     const errors: string[] = []

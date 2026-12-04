@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCorePageSnapshot } from '../sanity/corePageContext'
 import {
   missionHero,
   missionHeroMobile,
@@ -9,7 +10,7 @@ import {
   iconMatch,
 } from '../lib/assets'
 import { Hero, Newsletter, Reveal, Stagger, RevealItem, serif } from '../components'
-import { getCmsPage } from '../sanity/queries'
+import { getCachedCmsPage, getCmsPage } from '../sanity/queries'
 import { resolvePageHero } from '../sanity/pageHero'
 import type { CmsPageDocument } from '../sanity/types'
 
@@ -147,7 +148,8 @@ function WhatWeDo() {
 
 /* ---------- page ---------- */
 export default function OurMission() {
-  const [pageSettings, setPageSettings] = useState<CmsPageDocument | null>(null)
+  const snapshot = useCorePageSnapshot()
+  const [pageSettings, setPageSettings] = useState<CmsPageDocument | null>(() => snapshot ? snapshot.pages.missionPage ?? null : getCachedCmsPage('missionPage'))
   useEffect(() => {
     let active = true
     getCmsPage('missionPage').then((page) => active && setPageSettings(page))
