@@ -118,7 +118,7 @@ export function composeCorePageHtml(shell, result, expectedPath) {
 }
 
 /** Call with the built client shell string and imported Vite SSR bundle; writes all artifacts or none. */
-export async function prerenderCorePages(shell, entry, directory = path.join(root, 'dist', 'site-pages')) {
+export async function prerenderCorePages(shell, entry, directory = path.join(root, '.cache', 'core-page-prerender', 'site-pages')) {
   await rm(directory, { recursive: true, force: true })
   try {
     if (JSON.stringify(entry.CORE_PAGE_PATHS) !== JSON.stringify(Object.keys(corePages))

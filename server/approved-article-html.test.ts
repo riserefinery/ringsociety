@@ -1,8 +1,5 @@
-import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { composeApprovedArticleHtml, serializeJson, approvedSlugs, writeApprovedArticleArtifacts } from '../scripts/prerender-approved-article.mjs'
+import { composeApprovedArticleHtml, serializeJson, approvedSlugs, validatePublishedArticles } from '../scripts/prerender-approved-article.mjs'
 
 const shell = `<!doctype html><html><head><title>Old</title><meta name="description" content="one"><meta name="description" content="two"><meta name="robots" content="noindex, nofollow"><meta property="og:title" content="Old"><link rel="canonical" href="https://ringsociety.com/"><script type="application/ld+json">{}</script><script type="module" src="/assets/app-a1.js"></script><link rel="stylesheet" href="/assets/app-a1.css"></head><body><div id="root"></div></body></html>`
 const publishedSlugs = [...approvedSlugs, 'new-published-guide']
@@ -86,31 +83,19 @@ describe('published article initial HTML', () => {
       expect(html).toContain('Actual CMS body new-published-guide')
     }
   })
-  it('writes the published inventory together and removes stale output on any late failure', async () => {
-    const temporary = await mkdtemp(join(tmpdir(), 'ring-society-indexing-'))
-    const directory = join(temporary, 'approved-articles')
-    const entry = { CANONICAL_ORIGIN: 'https://ringsociety.com', listPublishedArticleSlugs: async () => publishedSlugs, renderApprovedArticle: async (slug: string) => resultFor(slug) }
-    try {
-      await mkdir(directory)
-      await writeFile(join(directory, 'stale.html'), 'stale')
-      const files = await writeApprovedArticleArtifacts(shell, entry, directory)
-      expect(files).toHaveLength(publishedSlugs.length)
-      expect((await readdir(directory)).sort()).toEqual(publishedSlugs.map((slug: string) => `${slug}.html`).sort())
-      for (const slug of publishedSlugs) expect(await readFile(join(directory, `${slug}.html`), 'utf8')).toContain(`Actual CMS body ${slug}`)
-      const failingEntry = { ...entry, renderApprovedArticle: async (slug: string) => {
-        if (slug === publishedSlugs[publishedSlugs.length - 1]) throw new Error('last record is invalid')
-        return resultFor(slug)
-      } }
-      await expect(writeApprovedArticleArtifacts(shell, failingEntry, directory)).rejects.toThrow('last record is invalid')
-      await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' })
-      for (const invalidInventory of [[], ['valid', 'valid'], ['../escape'], ['UPPER']]) {
-        await mkdir(directory)
-        await writeFile(join(directory, 'stale.html'), 'stale')
-        await expect(writeApprovedArticleArtifacts(shell, { ...entry, listPublishedArticleSlugs: async () => invalidInventory }, directory)).rejects.toThrow(/inventory/)
-        await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' })
-      }
-    } finally {
-      await rm(temporary, { recursive: true, force: true })
+  it('validates the entire published inventory without writing article snapshots', async () => {
+    const rendered: string[] = []
+    const entry = { CANONICAL_ORIGIN: 'https://ringsociety.com', listPublishedArticleSlugs: async () => publishedSlugs, renderApprovedArticle: async (slug: string) => { rendered.push(slug); return resultFor(slug) } }
+    expect(await validatePublishedArticles(shell, entry)).toEqual(publishedSlugs)
+    expect(rendered).toEqual(publishedSlugs)
+    const failingEntry = { ...entry, renderApprovedArticle: async (slug: string) => {
+      if (slug === publishedSlugs[publishedSlugs.length - 1]) throw new Error('last record is invalid')
+      return resultFor(slug)
+    } }
+    await expect(validatePublishedArticles(shell, failingEntry)).rejects.toThrow('last record is invalid')
+    for (const invalidInventory of [[], ['valid', 'valid'], ['../escape'], ['UPPER']]) {
+      await expect(validatePublishedArticles(shell, { ...entry, listPublishedArticleSlugs: async () => invalidInventory })).rejects.toThrow(/inventory/)
     }
+    await expect(validatePublishedArticles(shell, { ...entry, CANONICAL_ORIGIN: 'https://wrong.example' })).rejects.toThrow(/inventory/)
   })
 })

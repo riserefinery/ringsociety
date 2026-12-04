@@ -113,47 +113,124 @@
     },
     {
       "src": "/$",
-      "dest": "/site-pages/home.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/"
+        }
+      ]
     },
     {
       "src": "/top-guides$",
-      "dest": "/site-pages/top-guides.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/top-guides"
+        }
+      ]
     },
     {
       "src": "/all-resources$",
-      "dest": "/site-pages/all-resources.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/all-resources"
+        }
+      ]
     },
     {
       "src": "/our-mission$",
-      "dest": "/site-pages/our-mission.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/our-mission"
+        }
+      ]
     },
     {
       "src": "/contact$",
-      "dest": "/site-pages/contact.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/contact"
+        }
+      ]
     },
     {
       "src": "/privacy-policy$",
-      "dest": "/site-pages/privacy-policy.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/privacy-policy"
+        }
+      ]
     },
     {
       "src": "/terms-and-conditions$",
-      "dest": "/site-pages/terms-and-conditions.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/terms-and-conditions"
+        }
+      ]
     },
     {
       "src": "/diamond-card-terms-and-eligibility$",
-      "dest": "/site-pages/diamond-card-terms-and-eligibility.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/diamond-card-terms-and-eligibility"
+        }
+      ]
     },
     {
       "src": "/accessibility$",
-      "dest": "/site-pages/accessibility.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/accessibility"
+        }
+      ]
     },
     {
       "src": "/privacy-choices$",
-      "dest": "/site-pages/privacy-choices.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/privacy-choices"
+        }
+      ]
     },
     {
       "src": "/privacy-request$",
-      "dest": "/site-pages/privacy-request.html"
+      "dest": "/api/render-core-page",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/privacy-request"
+        }
+      ]
     },
     {
       "src": "/site-pages/home\\.html$",

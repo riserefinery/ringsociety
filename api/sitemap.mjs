@@ -13,7 +13,10 @@ export function sitemapXml(slugs) {
 }
 
 export default async function sitemap(req, res) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).send('Method not allowed')
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD')
+    return res.status(405).send('Method not allowed')
+  }
   // The Vercel route transform supplies the public path, preventing a duplicate API URL.
   if (typeof req.url !== 'string' || req.url.split('?')[0] !== '/sitemap.xml') {
     res.setHeader('Cache-Control', 'no-store')
@@ -23,7 +26,9 @@ export default async function sitemap(req, res) {
     const slugs = await listIndexablePublishedArticleSlugs()
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60')
-    return res.status(200).send(req.method === 'HEAD' ? '' : sitemapXml(slugs))
+    // End HEAD without using send(''), which incorrectly implies a zero-byte GET representation.
+    if (req.method === 'HEAD') return res.status(200).end()
+    return res.status(200).send(sitemapXml(slugs))
   } catch (error) {
     console.error('[sitemap] Published article inventory unavailable', error)
     res.setHeader('Cache-Control', 'no-store')

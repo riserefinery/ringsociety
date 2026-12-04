@@ -1,4 +1,3 @@
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -20,7 +19,6 @@ export const approvedSlugs = Object.freeze([
   'ideal-diamond-cut',
   'engagement-ring-trends-2027',
 ])
-const outputDir = path.join(root, 'dist', 'approved-articles')
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -162,42 +160,31 @@ export function composeApprovedArticleHtml(shell, result, expectedSlug = result?
   return output
 }
 
-/** Stage every validated page before writing any; clear partial outputs on any failure. */
-export async function writeApprovedArticleArtifacts(shell, entry, directory) {
-  await rm(directory, { recursive: true, force: true })
-  try {
-    if (entry.CANONICAL_ORIGIN !== 'https://ringsociety.com'
-      || typeof entry.listPublishedArticleSlugs !== 'function') {
-      throw new Error('SSR entry is missing its published guide inventory')
-    }
-    const slugs = await entry.listPublishedArticleSlugs()
-    if (!Array.isArray(slugs) || !slugs.length || new Set(slugs).size !== slugs.length || slugs.some((slug) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
-      throw new Error('Invalid or duplicate published guide inventory')
-    }
-    const generated = []
-    for (const slug of slugs) {
-      const result = await entry.renderApprovedArticle(slug)
-      generated.push({ slug, output: composeApprovedArticleHtml(shell, result, slug), blocks: result.doc.body.length })
-    }
-    await mkdir(directory, { recursive: true })
-    for (const { slug, output, blocks } of generated) {
-      const outputFile = path.join(directory, `${slug}.html`)
-      await writeFile(outputFile, output, 'utf8')
-      console.log(`Prerendered /guides/${slug}: ${blocks} body blocks -> ${path.relative(root, outputFile)}`)
-    }
-    return generated.map(({ slug }) => path.join(directory, `${slug}.html`))
-  } catch (error) {
-    await rm(directory, { recursive: true, force: true })
-    throw error
+/** Validate every published article without emitting publicly accessible HTML files. */
+export async function validatePublishedArticles(shell, entry) {
+  if (entry.CANONICAL_ORIGIN !== 'https://ringsociety.com'
+    || typeof entry.listPublishedArticleSlugs !== 'function') {
+    throw new Error('SSR entry is missing its published guide inventory')
   }
+  const slugs = await entry.listPublishedArticleSlugs()
+  if (!Array.isArray(slugs) || !slugs.length || new Set(slugs).size !== slugs.length || slugs.some((slug) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+    throw new Error('Invalid or duplicate published guide inventory')
+  }
+  for (const slug of slugs) {
+    const result = await entry.renderApprovedArticle(slug)
+    composeApprovedArticleHtml(shell, result, slug)
+    console.log(`Validated /guides/${slug}: ${result.doc.body.length} body blocks`)
+  }
+  return slugs
 }
 
-export async function prerenderApprovedArticle() {
-  // Also clear old artifacts if reading the shell or importing the entry fails.
-  await rm(outputDir, { recursive: true, force: true })
-  const shell = await readFile(path.join(root, 'dist', 'index.html'), 'utf8')
+export async function prerenderApprovedArticle(shell) {
+  // The build retains the shell privately for the request-time guide renderer.
+  if (shell === undefined) {
+    ;({ shell } = await import(pathToFileURL(path.join(root, '.cache', 'article-prerender', 'site-shell.mjs')).href))
+  }
   const entry = await import(pathToFileURL(path.join(root, '.cache', 'article-prerender', 'entry-article-prerender.js')).href)
-  return writeApprovedArticleArtifacts(shell, entry, outputDir)
+  return validatePublishedArticles(shell, entry)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -177,14 +177,17 @@ describe('public core page prerender', () => {
 
   it('matches Vercel public rewrites and redirects direct artifact URLs to their canonicals', async () => {
     const config = JSON.parse(await readFile(path.resolve(import.meta.dirname, '../vercel.json'), 'utf8')) as {
-      routes: Array<{ src?: string; dest?: string; status?: number; headers?: Record<string, string>; transforms?: unknown[] }>
+      routes: Array<{ src?: string; dest?: string; status?: number; handle?: string; headers?: Record<string, string>; transforms?: unknown[] }>
     }
-    const destinations = Object.values(corePages).map((name) => `/site-pages/${name}.html`).sort()
-    expect(config.routes.flatMap((route) => route.dest?.startsWith('/site-pages/') ? [route.dest] : []).sort()).toEqual(destinations)
+    const rewrites = config.routes.filter((route) => route.dest === '/api/render-core-page')
+    expect(rewrites).toHaveLength(Object.keys(corePages).length)
+    const filesystem = config.routes.findIndex((route) => route.handle === 'filesystem')
+    expect(filesystem).toBeGreaterThanOrEqual(0)
     for (const [publicPath, name] of Object.entries(corePages)) {
       const artifact = `/site-pages/${name}.html`
-      const rewrite = config.routes.find((route) => route.dest === artifact)
-      expect(rewrite?.src).toBe(`${publicPath}$`)
+      const rewrite = rewrites.find((route) => route.src === `${publicPath}$`)
+      expect(rewrite?.transforms).toEqual([{ type: 'request.path', op: 'set', args: publicPath }])
+      expect(config.routes.indexOf(rewrite!)).toBeLessThan(filesystem)
       const redirect = config.routes.find((route) => route.status === 308
         && route.headers?.Location === `https://ringsociety.com${publicPath}`
         && route.src && new RegExp(`^${route.src}`).test(artifact))
