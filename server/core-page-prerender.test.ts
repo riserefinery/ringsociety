@@ -57,6 +57,23 @@ describe('public core page prerender', () => {
     expect(() => entry.renderCorePage('/not-public', snapshot)).toThrow('unsupported route')
   })
 
+  it.each([
+    { name: 'CMS', posts, title: 'Published big box title' },
+    { name: 'fallback', posts: posts.filter((post) => post._id !== 'post-big-box'), title: 'Go Big or Shop Small?' },
+  ])('links the homepage big-box feature directly to its canonical guide ($name)', async ({ posts: cmsPosts, title }) => {
+    const snapshot = await entry.loadCorePageSnapshot(cms({ posts: cmsPosts }))
+    const home = entry.renderCorePage('/', snapshot).html
+    const titleIndex = home.indexOf(title)
+    expect(titleIndex).toBeGreaterThan(-1)
+    const sectionStart = home.lastIndexOf('<section', titleIndex)
+    const sectionEnd = home.indexOf('</section>', titleIndex)
+    expect(sectionStart).toBeGreaterThan(-1)
+    expect(sectionEnd).toBeGreaterThan(titleIndex)
+    const featureSection = home.slice(sectionStart, sectionEnd)
+    expect(featureSection.match(/href="\/guides\/big-box-vs-local-vs-online-jewelers"/g) ?? []).toHaveLength(3)
+    expect(featureSection).not.toContain('href="/guides/go-big-or-shop-small"')
+  })
+
   it('isolates overlapping request snapshots from one another and the browser cache', async () => {
     const { seedCorePageSnapshot, getCachedCmsArticleCards } = await import('../src/sanity/queries')
     const browserSnapshot = await entry.loadCorePageSnapshot(cms())

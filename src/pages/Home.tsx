@@ -159,7 +159,7 @@ function BlackSection({ cmsCards }: { cmsCards: Card[] }) {
             </>
         )}
         body={bigBox.excerpt?.trim() || "Before a single conversation about stones or settings, there's a bigger decision hiding underneath all of it: where you buy the ring. National chains, online-only retailers, and independent local jewelers each operate genuinely differently, and the differences matter more than most buyers expect going in."}
-        to="/guides/go-big-or-shop-small"
+        to="/guides/big-box-vs-local-vs-online-jewelers"
         mobileCtaFullWidth
       />
         <EditorialRow
