@@ -143,6 +143,14 @@ describe('public core page prerender', () => {
     expect(descriptions.size).toBe(11)
   })
 
+  it('preserves the Pinterest verification tag in the homepage head', async () => {
+    const sourceShell = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+    const snapshot = await entry.loadCorePageSnapshot(cms())
+    const html = composeCorePageHtml(sourceShell, entry.renderCorePage('/', snapshot), '/')
+    const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? ''
+    expect(head.match(/<meta name="p:domain_verify" content="3b80388aa02bacfc938fc10ebde9fa14"\s*\/>/g)).toHaveLength(1)
+  })
+
   it('renders a no-JavaScript alternative and excludes unrelated contact email from privacy-page HTML', async () => {
     const snapshot = await entry.loadCorePageSnapshot(cms())
     const choices = composeCorePageHtml(shell, entry.renderCorePage('/privacy-choices', snapshot), '/privacy-choices')
